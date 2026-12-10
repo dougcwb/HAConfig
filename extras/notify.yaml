@@ -1,19 +1,14 @@
   - name: ALL_DEVICES
     platform: group
     services:
-      - service: mobile_app_rn8p
-      - service: mobile_app_xrn12pp
-      - service: mobile_app_rn12pp
-      - service: mobile_app_rn12pju
-
+      - service: mobile_app_pocof7
+      - service: mobile_app_rn12pju      
+      - service: mobile_app_rn12doug    
+      - service: mobile_app_rn8picaro 
+      - service: mobile_app_redmi_note_8_pro
+ 
   - name: doug
     platform: group
     services:
-      - service: mobile_app_rn8p
-      - service: mobile_app_rn12pp
-      - service: mobile_app_xrn12pp
-      
-  - name: ju
-    platform: group
-    services:
-      - service: mobile_app_rn12pju
+      - service: mobile_app_pocof7
+      - service: mobile_app_rn12doug

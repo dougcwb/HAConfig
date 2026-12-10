@@ -1,0 +1,3 @@
+  - platform: xiaomi
+    host: !secret router_ip
+    password: !secret router_pw

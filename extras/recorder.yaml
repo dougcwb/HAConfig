@@ -1,39 +1,54 @@
-  purge_keep_days: 14
-  commit_interval: 2
-  db_retry_wait: 15
+  purge_keep_days: 60
+  commit_interval: 30
+  db_retry_wait: 5
+  db_max_retries: 30
+  auto_purge: true
+  auto_repack: true
   #db_url: !secret dburl 
   db_url: !secret dburlpostgresql
   exclude:
     domains:
+      - camera
+      - media_player
       - automation
       - updater
     entities:
-      - sensor.date
       - camera.local_file
       - sensor.time
-      - sensor.date_time
-      - sensor.date_time_iso
       - binary_sensor.workday_sensor
     entity_globs:
+      - sensor.*_last_seen
+      - sensor.*_firmware*
+      - sensor.*_linkquality
+      - sensor.*_rssi
+      - sensor.*_signal
+      - sensor.*_lqi
+      - binary_sensor.rn*
+      - binary_sensor.*motion* # Remove motion alarms
+      #- device_tracker.miwifi*
+      #- input_select.*
+      - script.foto*
+      - sensor.date*
+      - sensor.date_time*
+      - sensor.big_bear_tailscale_expira
+      #- sensor.*miwifi*
+      - sensor.redmi*
+      #- sensor.rn*
+      #- sensor.weather_*
+      - sensor.*days_consumption
+      - sensor.*uptime
+      - sensor.*visto_pela_ultima_vez
+      #- sensor.*xiaomi*
       - switch.tv_*
       - switch.sb_*
       - switch.led_*
-      - sensor.weather_*
-      - weather.*
-      - sensor.*xiaomi*
-      - sensor.*miwifi*
-      - device_tracker.miwf_*
-      - sensor.*days_consumption
-#      - binary_sensor.rn8*
-#      - sensor.rn8*
-#      - sensor.redmi*
-#      - input_select.*
+      #- weather.*
     event_types:
       - call_service # Don't record service calls
       - service_removed
       - service_executed
       - service_registered
       - platform_discovered
-#      - homeassistant_start
+      #- homeassistant_start
       - feedreader
       - component_loaded

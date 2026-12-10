@@ -1,0 +1,55 @@
+
+  - trigger:
+      - platform: state
+        entity_id: binary_sensor.ap_porta_sala
+        not_from: ["unavailable", "unknown"]
+        not_to: ["unavailable", "unknown"]
+    sensor:
+      - name: "AP Porta Ultima Mudanca"
+        unique_id: ap_porta_ultima_mudanca
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+
+  - trigger:
+      - platform: state
+        entity_id: binary_sensor.ap_mov_solteiro
+        from: "off"
+        to: "on"
+    sensor:
+      - name: "AP Mov Solteiro Ultima Mudanca"
+        unique_id: ap_mov_solteiro_ultima_mudanca
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+
+  - trigger:
+      - platform: state
+        entity_id: binary_sensor.ap_mov_casal
+        from: "off"
+        to: "on"
+    sensor:
+      - name: "AP Mov Casal Ultima Mudanca"
+        unique_id: ap_mov_casal_ultima_mudanca
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+  - trigger:
+      - platform: state
+        entity_id: input_boolean.ap_ocupado
+        not_from: ["unavailable", "unknown"]
+        not_to: ["unavailable", "unknown"]
+    sensor:
+      - name: "AP Ocupado Ultima Mudanca"
+        unique_id: ap_ocupado_ultima_mudanca
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"        
+
+  - trigger:
+      - trigger: state
+        entity_id: binary_sensor.refrigerador_porta
+        from: "off"
+        to: "on"
+    sensor:
+      - name: "Geladeira Última Abertura Porta"
+        unique_id: geladeira_ultima_abertura_porta
+        device_class: timestamp
+        icon: mdi:door-open
+        state: "{{ now().isoformat() }}"

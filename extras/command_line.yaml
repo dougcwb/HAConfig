@@ -1,0 +1,37 @@
+# Comandos
+  - sensor:
+      name: Temperatura do CPU
+      command: "cat /sys/class/thermal/thermal_zone0/temp"
+      # If errors occur, make sure configuration file is encoded as UTF-8
+      unit_of_measurement: "°C"
+      value_template: "{{ value | multiply(0.001) | round(1) }}"
+      
+  - sensor:
+      name: "Ubuntu Updates System"
+      # O unique_id é opcional mas ajuda na administração via UI
+      unique_id: "ubuntu_updates_system"
+      # comando testado com sucesso, usando doug@localhost e a chave no /config
+      # As aspas simples externas englobam tudo. Aspas simples duplicadas ('') garantem que
+      # o shell remoto veja as aspas simples corretamente.
+      command: 'ssh -i /config/.ssh/id_rsa -o "StrictHostKeyChecking=no" doug@localhost ''/usr/lib/update-notifier/apt-check 2>&1 | cut -d ";" -f 1'''
+      command_timeout: 15
+      scan_interval: 86400  # 24 horas (86400 segundos)
+      
+  - sensor:
+      name: "Ubuntu Updates Security"
+      unique_id: "ubuntu_updates_security"
+      # O -f 2 pega o segundo campo do output (que é o das atualizações de segurança)
+      command: 'ssh -i /config/.ssh/id_rsa -o "StrictHostKeyChecking=no" doug@localhost ''/usr/lib/update-notifier/apt-check 2>&1 | cut -d ";" -f 2'''
+      command_timeout: 15
+      scan_interval: 86400
+
+  - binary_sensor:
+      name: "Ubuntu Reboot Required"
+      unique_id: "ubuntu_reboot_required"
+      # Este comando executa 'test -f' no host para verificar se o arquivo existe.
+      # O exit code 0 significa que o arquivo existe (ON), 1 significa que não existe (OFF).
+      #command: 'ssh -i /config/.ssh/id_rsa -o "StrictHostKeyChecking=no" doug@localhost ''test -f /var/run/reboot-required'''
+      command: 'ssh -i /config/.ssh/id_rsa -o "StrictHostKeyChecking=no" doug@localhost ''test -f /var/run/reboot-required && echo "ON" || echo "OFF"'' '
+      command_timeout: 15
+      scan_interval: 3600 # Verifica a cada hora
+      device_class: update      

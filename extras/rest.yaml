@@ -1,0 +1,33 @@
+#rest:
+  - authentication: basic
+    scan_interval: 86400
+    resource: https://parallelum.com.br/fipe/api/v2/cars/brands/23/models/4849/years/2018-5
+    sensor:
+      - name: "Prisma"
+        value_template: "OK"
+        json_attributes:
+          - "vehicleType"
+          - "price"
+          - "brand"
+          - "model"
+          - "modelYear"
+          - "fuel"
+          - "codeFipe"
+          - "referenceMonth"
+          - "fuelAcronym"
+  - authentication: basic
+    scan_interval: 86400
+    resource: https://parallelum.com.br/fipe/api/v2/cars/brands/59/models/8070/years/2019-5
+    sensor:
+      - name: "Polo"
+        value_template: "OK"
+        json_attributes:
+          - "vehicleType"
+          - "price"
+          - "brand"
+          - "model"
+          - "modelYear"
+          - "fuel"
+          - "codeFipe"
+          - "referenceMonth"
+          - "fuelAcronym"

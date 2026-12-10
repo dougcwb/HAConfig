@@ -1,6 +1,7 @@
-  project_id: !secret ga_project_id
-  api_key: !secret ga_api_key
-  #report_state: true
+  project_id: home-assistant-1fd42
+  #api_key: !secret ga_api_key
+  service_account: !include SERVICE_ACCOUNT.json
+  report_state: true
   exposed_domains: #Lista de domínios de entidades a serem expostos ao Google Assistant
     - climate
   entity_config: #Configuração específica da entidade para o Google Assistant
@@ -10,3 +11,36 @@
       name: Copa
     light.spots:
       name: Spots
+    # Zigbees que serão exibidos no App google home (para comandos de voz no nest)
+    switch.airfryer:
+      name: Airfryer
+    switch.lava_louca:
+      name: Lava Louças
+    light.garagem:
+      name: Garagem
+    light.lustre:
+      name: Lustre
+    light.spots_estar:
+      name: Spots Estar
+    light.lavanderia:
+      name: Lavanderia
+    light.fundos:
+      name: Fundos
+    light.spots_cozinha:
+      name: Spots Cozinha
+    input_number.porcoes:
+      name: Ração
+      
+ # project_id: !secret ga_project_id
+ # api_key: !secret ga_api_key
+ # service_account: !include SERVICE_ACCOUNT.json
+ # #report_state: true
+ # exposed_domains: #Lista de domínios de entidades a serem expostos ao Google Assistant
+ #   - climate
+ # entity_config: #Configuração específica da entidade para o Google Assistant
+ #   light.todas_as_luzes:
+ #     name: Todas as Luzes
+ #   light.copa:
+ #     name: Copa
+ #   light.spots:
+ #     name: Spots 

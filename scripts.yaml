@@ -99,13 +99,40 @@ back:
 campainha:
   alias: Campainha
   sequence:
-  - service: media_player.play_media
-    data:
-      media_content_id: http://192.168.1.15:8123/local/audio/1.mp3
-      media_content_type: Music
+  - action: siren.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: siren.buzina
+  - action: media_player.play_media
     target:
       entity_id: media_player.nestcasa
-  mode: single
+    data:
+      media:
+        media_content_id: http://192.168.1.15:8123/local/audio/1.mp3
+        media_content_type: Music
+        metadata: {}
+  - if:
+    - condition: state
+      entity_id: sun.sun
+      state: below_horizon
+    then:
+    - action: light.turn_on
+      target:
+        entity_id: switch.rua_white_light
+      data: {}
+    - delay:
+        seconds: 30
+    - action: light.turn_off
+      target:
+        entity_id: switch.rua_white_light
+      data: {}
+    - action: light.turn_on
+      metadata: {}
+      target:
+        entity_id: light.postes
+      data: {}
+  mode: restart
   icon: mdi:bell
 coxa:
   alias: Coxa
@@ -283,20 +310,42 @@ tv_lg_menu:
 fotorua:
   alias: FotoRua
   sequence:
-  - service: camera.snapshot
-    metadata: {}
+  - metadata: {}
     data:
       filename: /config/www/camera/rua/{{(as_timestamp(now().isoformat()) | float)
         | timestamp_custom('%Y_%m_%d/%H_%M_%S')}}.jpg
     target:
-      entity_id: camera.rua
-    enabled: true
-  - service: camera.snapshot
-    metadata: {}
+      entity_id: camera.rua_mainstream
+    enabled: false
+    action: camera.snapshot
+  - metadata: {}
     data:
       filename: /config/www/camera/rua/LastSnap.jpg
+    action: camera.snapshot
     target:
-      entity_id: camera.rua
+      entity_id: camera.rua_mainstream
+    enabled: false
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: camera.rua_mainstream
+        state: unavailable
+    then:
+    - metadata: {}
+      data:
+        filename: /config/www/camera/rua/{{(as_timestamp(now().isoformat()) | float)
+          | timestamp_custom('%Y_%m_%d/%H_%M_%S')}}.jpg
+      target:
+        entity_id: camera.rua_mainstream
+      enabled: true
+      action: camera.snapshot
+    - metadata: {}
+      data:
+        filename: /config/www/camera/rua/LastSnap.jpg
+      action: camera.snapshot
+      target:
+        entity_id: camera.rua_mainstream
   mode: single
   icon: mdi:camera
 fotogaragem:
@@ -332,21 +381,43 @@ superman:
 fotovaranda:
   alias: FotoVaranda
   sequence:
-  - service: camera.snapshot
-    metadata: {}
+  - metadata: {}
     data:
       filename: /config/www/camera/varanda/{{(as_timestamp(now().isoformat()) | float)
         | timestamp_custom('%Y_%m_%d/%H_%M_%S')}}.jpg
     target:
       entity_id: camera.varanda_mainstream
-    enabled: true
-  - service: camera.snapshot
-    metadata: {}
+    enabled: false
+    action: camera.snapshot
+  - metadata: {}
     data:
       filename: /config/www/camera/varanda/LastSnap.jpg
     target:
       entity_id:
       - camera.varanda_mainstream
+    action: camera.snapshot
+    enabled: false
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: camera.varanda_mainstream
+        state: unavailable
+    then:
+    - metadata: {}
+      data:
+        filename: /config/www/camera/rua/{{(as_timestamp(now().isoformat()) | float)
+          | timestamp_custom('%Y_%m_%d/%H_%M_%S')}}.jpg
+      target:
+        entity_id: camera.varanda_mainstream
+      enabled: true
+      action: camera.snapshot
+    - metadata: {}
+      data:
+        filename: /config/www/camera/varanda/LastSnap.jpg
+      action: camera.snapshot
+      target:
+        entity_id: camera.varanda_mainstream
   mode: single
   icon: mdi:camera
 action_fechar_portao:
@@ -356,10 +427,11 @@ action_fechar_portao:
     input:
       notify_device: a4f979c05c9038669db054253ab83e9d
       confirm_action:
-      - device_id: 82a3ba11ced67ffa3113dae53b136c3b
-        domain: cover
-        entity_id: 01f5bb676dba5c10345c5d513eed0a62
-        type: close
+      - action: cover.close_cover
+        metadata: {}
+        data: {}
+        target:
+          entity_id: cover.portao
       confirm_text: Fechar
       title: O portão foi aberto
       message: Deseja fechar?
@@ -581,3 +653,277 @@ ht_volumeup:
       device_id: 36ab96ba7d324d249f1c1e8b792dfc8c
   description: ''
   icon: mdi:volume-plus
+fotorua_campainha:
+  sequence:
+  - metadata: {}
+    data:
+      filename: /config/www/camera/rua/{{(as_timestamp(now().isoformat()) | float)
+        | timestamp_custom('%Y_%m_%d/%H_%M_%S')}}_campainha.jpg
+    target:
+      entity_id: camera.rua_sub_stream
+    enabled: true
+    action: camera.snapshot
+  - metadata: {}
+    data:
+      filename: /config/www/camera/rua/LastSnap_campainha.jpg
+    action: camera.snapshot
+    target:
+      entity_id: camera.rua_sub_stream
+  alias: FotoRua_Campainha
+  mode: single
+  icon: mdi:camera
+  description: ''
+fotorua_portao:
+  sequence:
+  - metadata: {}
+    data:
+      filename: /config/www/camera/rua/{{(as_timestamp(now().isoformat()) | float)
+        | timestamp_custom('%Y_%m_%d/%H_%M_%S')}}_portao.jpg
+    target:
+      entity_id: camera.rua_mainstream
+    enabled: true
+    action: camera.snapshot
+  - metadata: {}
+    data:
+      filename: /config/www/camera/rua/LastSnap_portao.jpg
+    action: camera.snapshot
+    target:
+      entity_id: camera.rua_mainstream
+  alias: FotoRua_Portao
+  mode: single
+  icon: mdi:camera
+  description: ''
+fotovarandaportao:
+  sequence:
+  - metadata: {}
+    data:
+      filename: /config/www/camera/varanda/{{(as_timestamp(now().isoformat()) | float)
+        | timestamp_custom('%Y_%m_%d/%H_%M_%S')}}_portao.jpg
+    target:
+      entity_id: camera.varanda_mainstream
+    enabled: true
+    action: camera.snapshot
+  - metadata: {}
+    data:
+      filename: /config/www/camera/varanda/LastSnap_portao.jpg
+    target:
+      entity_id:
+      - camera.varanda_mainstream
+    action: camera.snapshot
+  alias: FotoVarandaPortao
+  mode: single
+  icon: mdi:camera
+  description: ''
+ghostbusters:
+  sequence:
+  - data:
+      media_content_id: https://www.youtube.com/watch?v=TaV1r341wYk
+      media_content_type: MUSIC
+    target:
+      entity_id: media_player.nestcasa
+    action: media_extractor.play_media
+  alias: Ghostbusters
+  description: ''
+banho:
+  sequence:
+  - data:
+      media_content_id: http://192.168.1.15:8123/local/audio/banho.mp3
+      media_content_type: Music
+    target:
+      entity_id: media_player.nestcasa
+    action: media_player.play_media
+  alias: Banho
+  description: ''
+lava_mao:
+  sequence:
+  - data:
+      media_content_id: http://192.168.1.15:8123/local/audio/lava_uma_mao.mp3
+      media_content_type: Music
+    target:
+      entity_id: media_player.nestcasa
+    action: media_player.play_media
+  alias: Lava mão
+  description: ''
+badumtss:
+  sequence:
+  - data:
+      media_content_id: http://192.168.1.15:8123/local/audio/joke_drum_effect.mp3
+      media_content_type: Music
+    target:
+      entity_id: media_player.nestcasa
+    action: media_player.play_media
+  alias: Badumtss
+  description: ''
+capainha_atico:
+  sequence:
+  - action: media_extractor.play_media
+    metadata: {}
+    data:
+      media_content_id: http://192.168.1.15:8123/local/audio/1.mp3
+      media_content_type: MUSIC
+    target:
+      entity_id: media_player.music_player_daemon
+  alias: Capainha Atico
+  description: ''
+  icon: mdi:bell-outline
+anunciar_no_nest:
+  alias: Anunciar no nest
+  use_blueprint:
+    path: balloob/announce-text-to-speech-on-media-player.yaml
+    input:
+      text_to_speech_engine: tts.google_pt_com_br
+      media_player:
+      - media_player.nestcasa
+  description: ''
+ac_display:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: display
+  alias: AC Display
+  description: ''
+ac_modo:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: modo
+  alias: AC Modo
+  description: ''
+ac_silencio:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: silencio
+  alias: AC Silencio
+  description: ''
+ac_oscilar:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: oscilar
+  alias: AC Oscilar
+  description: ''
+ac_turbo:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: turbo
+  alias: AC Turbo
+  description: ''
+ac_timer:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: timer
+  alias: AC Timer
+  description: ''
+ac_dormir:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: dormir
+  alias: AC Dormir
+  description: ''
+ac_temperatura:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: tempmais
+  alias: AC Temperatura+
+  description: ''
+ac_temperatura_2:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: tempmenos
+  alias: AC Temperatura-
+  description: ''
+ac_power:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: power
+  alias: AC Power
+  description: ''
+ac_velocidade:
+  sequence:
+  - action: remote.send_command
+    target:
+      entity_id: remote.tuyair
+    data:
+      device: ac_quarto
+      command: velocidade
+  alias: AC Velocidade
+  description: ''
+teste:
+  sequence:
+  - type: toggle
+    device_id: bff1220c2c3bfb727d9990c4d5a7a98f
+    entity_id: 8d4122a444c58681cb823ecdb7e8ddaa
+    domain: light
+  alias: teste
+  description: ''
+nest_tocar_musica:
+  sequence:
+  - action: google_assistant_sdk.send_text_command
+    data:
+      command: Tocar músicas
+      media_player: media_player.nestcasa
+  alias: Nest tocar música
+  description: ''
+clima_auto_25:
+  sequence:
+  - action: climate.set_temperature
+    target:
+      entity_id:
+      - climate.ar_condicionado
+    data:
+      temperature: 25
+      hvac_mode: auto
+  alias: 'Clima: Auto 25'
+  description: ''
+dashboard_alternar_comodo_aberto:
+  alias: Dashboard - Alternar Cômodo Aberto
+  fields:
+    comodo:
+      name: Cômodo
+      selector:
+        text:
+  sequence:
+  - action: input_select.select_option
+    target:
+      entity_id: input_select.comodo_aberto
+    data:
+      option: '{{ ''Nenhum'' if is_state(''input_select.comodo_aberto'', comodo) else
+        comodo }}'
+  mode: single

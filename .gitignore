@@ -53,3 +53,14 @@ blueprints
 deps
 tts
 www
+
+
+# Security, binaries and backups
+extras/SERVICE_ACCOUNT.json
+*.bkp
+zigbee.db*
+go2rtc-1.10.0
+miwifi/
+_archive/
+.ssh/
+.ha_run.lock

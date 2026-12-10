@@ -39,12 +39,12 @@ dark_teal:
   codemirror-property: 'var(--accent-color)'
 
   # Main Colors
-  app-header-background-color: '#3b4049' 
-  accent-color: '#00b59d'
+  app-header-background-color: '#3a3c40' # fundo principal
+  accent-color: '#00b59d' # teal
   accent-medium-color: 'var(--accent-color)'
 
   # Background
-  background-color: '#3b4049' 
+  background-color: '#3b4049' # fundo principal
   primary-background-color: 'var(--background-color)'
   background-color-2: '#383e47' 
   secondary-background-color: 'var(--background-color-2)'

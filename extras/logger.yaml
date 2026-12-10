@@ -1,4 +1,6 @@
 # LOGGER
   default: warning
   logs:
-    custom_components.webrtc: debug
+    custom_components.webrtc: warning
+    custom_components.tuya_local: warning
+    tinytuya: warning

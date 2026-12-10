@@ -1,5 +1,7 @@
 # Loads default set of integrations. Do not remove.
+api: 
 automation: !include automations.yaml
+command_line: !include extras/command_line.yaml
 default_config:
 # Load frontend themes from the themes folder
 frontend:
@@ -7,26 +9,36 @@ frontend:
   extra_module_url:
     - /www/community/lovelace-card-mod/card-mod.js
 google_assistant: !include extras/google_assistant.yaml
-group: !include extras/grupos.yaml
-http:
-  server_port: 8123
 homeassistant:
-  whitelist_external_dirs:
+  allowlist_external_dirs:
     - '/config/www/'
+    - '/config/.ssh/'
     - '/var/lib/'
-input_boolean: !include extras/input_boolean.yaml
-input_select: !include extras/input_select.yaml
-light: !include extras/luzes.yaml
+    - '/usr/lib/'
+#input_boolean: !include extras/input_boolean.yaml
+#input_select: !include extras/input_select.yaml
+#light: !include extras/luzes.yaml
 logger: !include extras/logger.yaml
-#media_extractor: #https://www.home-assistant.io/integrations/media_extractor/
-media_player: !include extras/media.yaml
 notify: !include extras/notify.yaml
 recorder: !include extras/recorder.yaml
+rest: !include extras/rest.yaml
 scene: !include extras/scenes.yaml
 script: !include scripts.yaml
 sensor: !include extras/sensors.yaml
+shell_command:
+  copy_files: >
+    cp -r /config/www/camera/rua/LastSnap.jpg /config/www/camera/rua/{{(as_timestamp(now().isoformat()) | float) | timestamp_custom('%Y_%m_%d/%H_%M_%S')}}.jpg
+  #check_ubuntu_updates: >
+  #  ssh -i /config/.ssh/id_rsa -o "StrictHostKeyChecking=no" doug@localhost ''/usr/lib/update-notifier/apt-check 2>&1 | cut -d ";" -f 1''
+  #ssh -i /config/.ssh/id_rsa -o "StrictHostKeyChecking=no" doug@localhost 'test -f /var/run/reboot-required && echo "ON" || echo "OFF"'
 smartir:
 stream:
 switch: !include extras/switches.yaml
+#tts: !include extras/tts.yaml
+template: !include extras/template.yaml
+tuya_smart_ir_ac:
+  access_id: !secret tuya_smart_ir_access_id
+  access_secret: !secret tuya_smart_ir_access_secret
+  country: "US"
 wake_on_lan:
 websocket_api:

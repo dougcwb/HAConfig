@@ -1,25 +1,28 @@
 - id: '1714674909934'
   alias: 'Automação: Acende luzes ao chegar em casa'
   description: ''
-  trigger:
-  - platform: state
-    entity_id:
-    - binary_sensor.portao
-    to: 'on'
+  triggers:
+  - entity_id:
+    - cover.portao
+    to:
+    - open
     for:
       hours: 0
       minutes: 0
-      seconds: 1
-  - platform: state
-    entity_id:
+      seconds: 0
+    trigger: state
+    attribute: is_closed
+  - entity_id:
     - light.todas_as_luzes
     from: 'on'
     to: 'off'
     for:
       hours: 0
-      minutes: 32
+      minutes: 30
       seconds: 0
-  condition:
+    trigger: state
+    enabled: false
+  conditions:
   - condition: and
     conditions:
     - condition: state
@@ -39,14 +42,16 @@
         hours: 0
         minutes: 15
         seconds: 0
+      enabled: false
     - condition: state
       entity_id: light.luzes_do_quintal
       state: 'on'
-  action:
+      enabled: false
+  actions:
   - delay:
       hours: 0
       minutes: 0
-      seconds: 30
+      seconds: 45
       milliseconds: 0
   - data: {}
     target:
@@ -54,80 +59,162 @@
       - light.spots
       - light.corredor
     action: light.turn_on
-  - type: turn_on
-    device_id: 9870321af8067c62ca5b12936982aac2
-    entity_id: 958e5f0b7a03578c593be772f1aa254b
-    domain: switch
   mode: single
 - id: '1714689031964'
   alias: 'Automação: Campainha'
   description: 'Campainha do portão: tira foto, notifica celular, toca buzina, avisa
     no nest'
-  trigger:
-  - platform: device
-    type: turned_on
-    device_id: ee576ee7d1c52e536880175f0000a98b
-    entity_id: 85be26fd8cab7461f75324b4b7c9055d
-    domain: switch
-  condition: []
-  action:
-  - if:
-    - condition: time
-      after: 07:00:00
-      before: '22:00:00'
-    - condition: time
-      after: '18:15:00'
-      before: '18:00:00'
-      weekday:
-      - mon
-      - tue
-      - wed
-      - thu
-      - fri
-      - sun
-      - sat
-      enabled: false
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.campainha
+    to: 'on'
+    from: 'off'
+  conditions: []
+  actions:
+  - alias: Pausa LG TV
+    if:
+    - condition: state
+      entity_id: media_player.lg_webos_smart_tv
+      state: 'on'
     then:
-    - type: turn_on
-      device_id: 35df59a7154c445c4b442974abf2af8a
-      entity_id: 3c327933a0057dac05b895d14710ec03
-      domain: switch
-    - service: script.campainha
+    - action: media_player.media_pause
       metadata: {}
       data: {}
-  - service: script.campainha
-    data: {}
-    enabled: false
-  - service: script.fotorua
-    metadata: {}
-    data: {}
-  - service: camera.snapshot
-    metadata: {}
-    data:
-      filename: /config/www/camera/snap_{{states('sensor.date')}}/{{states('sensor.time')}}.jpg
-    target:
-      entity_id: camera.rua
-    enabled: false
-  - data:
+      target:
+        entity_id: media_player.lg_webos_smart_tv
+        device_id: a08636fcc250c9a5169bccd7cccb7f96
+    - action: notify.lg_webos_smart_tv
+      metadata: {}
       data:
-        clickAction: /lovelace/camera
-        push:
-          badge: 1
-      message: Tem alguém no portão [{{ states('sensor.time')}}]
-      title: Campainha
-    service: notify.all_devices
-  - service: switch.turn_off
+        message: Tem alguém no portão
+        title: Campainha!
+  - if:
+    - condition: or
+      conditions:
+      - condition: time
+        after: 07:00:00
+        before: '22:00:00'
+      - condition: state
+        entity_id: input_boolean.visitas
+        state: 'on'
+    then:
+    - action: script.turn_on
+      metadata: {}
+      data: {}
+      target:
+        entity_id: script.campainha
+    alias: Se horario e Visitas OK
+  - metadata: {}
     data: {}
+    action: script.fotorua_campainha
+  - action: ai_task.generate_data
+    data:
+      task_name: Campainha Portão
+      instructions: 'Analise a foto da câmera do portão e descreva em português, em
+        uma única frase curta e direta (máximo 15 palavras), quem está no portão e
+        o que está segurando ou fazendo (ex: entregador com pacote, pessoa de camisa
+        azul, ninguém visível). Não use introduções.'
+      attachments:
+      - media_content_id: media-source://camera/camera.rua_sub_stream
+        media_content_type: application/vnd.apple.mpegurl
+        metadata:
+          title: Rua Sub stream
+          thumbnail: /api/camera_proxy/camera.rua_sub_stream
+          media_class: video
+          children_media_class:
+          navigateIds:
+          - {}
+          - media_content_type: app
+            media_content_id: media-source://camera
+    response_variable: analise_portao
+    continue_on_error: true
+  - data: {}
     target:
       entity_id: switch.campainha
+    action: switch.turn_off
+  - sequence:
+    - action: light.turn_on
+      metadata: {}
+      data:
+        rgb_color:
+        - 255
+        - 0
+        - 0
+        transition: 5
+      target:
+        entity_id: light.controller_rgbw_7227f0
+    - delay:
+        hours: 0
+        minutes: 0
+        seconds: 10
+        milliseconds: 0
+    - action: light.turn_on
+      metadata: {}
+      data:
+        rgb_color:
+        - 255
+        - 255
+        - 255
+        brightness_pct: 15
+      target:
+        entity_id: light.controller_rgbw_7227f0
+    - action: light.turn_off
+      metadata: {}
+      data:
+        transition: 10
+      target:
+        entity_id: light.controller_rgbw_7227f0
+    alias: Aviso LED Teto
+  - sequence:
+    - action: notify.all_devices
+      data:
+        title: "\U0001F514 Campainha!"
+        message: Alguém está no portão às {{ now().strftime('%H:%M:%S') }}!
+        data:
+          image: /local/camera/rua/LastSnap_portao.jpg
+          actions:
+          - action: open_cover
+            title: Abrir Portão
+      continue_on_error: true
+      enabled: false
+    - action: notify.all_devices
+      data:
+        title: "\U0001F514 Campainha!"
+        message: '{{ analise_portao.data if analise_portao is defined and analise_portao.data
+          is defined else ''Alguém está no portão'' }} ({{ now().strftime(''%H:%M:%S'')
+          }})'
+        data:
+          image: /local/camera/rua/LastSnap_portao.jpg
+          actions:
+          - action: open_cover
+            title: Abrir Portão
+      continue_on_error: true
+    - wait_for_trigger:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: open_cover
+      timeout:
+        hours: 0
+        minutes: 1
+        seconds: 0
+        milliseconds: 0
+      continue_on_timeout: false
+    - action: cover.open_cover
+      metadata: {}
+      data: {}
+      target:
+        entity_id: cover.portao
+    alias: Notificação Mobile
   mode: single
 - id: '1714689346594'
   alias: 'Automação: Cucko'
   description: Tocar o cucko durante o dia e avisa a cada hora
-  trigger:
+  triggers:
   - minutes: '00'
-    platform: time_pattern
-  condition:
+    trigger: time_pattern
+  conditions:
   - condition: and
     conditions:
     - condition: state
@@ -144,47 +231,56 @@
       for:
         hours: 0
         minutes: 0
-        seconds: 2
-  action:
+        seconds: 10
+  actions:
   - data:
       volume_level: 0.5
-    service: media_player.volume_set
     target:
       entity_id: media_player.nestcasa
+    action: media_player.volume_set
   - data_template:
       media_content_id: http://192.168.1.15:8123/local/plugins/cucko/{{now().strftime('%I')}}.wav
       media_content_type: audio
     entity_id: media_player.nestcasa
-    service: media_extractor.play_media
+    action: media_extractor.play_media
   mode: single
 - id: '1714689966561'
   alias: 'Automação: Desliga repelente'
   description: Desliga o repelente de manhã para economizar energia e combustivel
     de repelente
-  trigger:
-  - platform: time
-    at: input_datetime.tempo_repelente
-  condition: []
-  action:
-  - service: switch.turn_off
-    data: {}
+  triggers:
+  - at: input_datetime.tempo_repelente
+    trigger: time
+  conditions:
+  - condition: or
+    conditions:
+    - condition: state
+      entity_id: switch.repelente_casal
+      state: 'on'
+    - condition: state
+      entity_id: switch.repelente_icaro
+      state: 'on'
+  actions:
+  - data: {}
     target:
       entity_id:
       - switch.repelente_casal
       - switch.repelente_icaro
+    action: switch.turn_off
   mode: single
 - id: '1714690068220'
   alias: 'Automação: Desliga umidificador'
   description: Desliga umidificador se acima de 70% de umidade
-  trigger:
-  - above: 70
-    entity_id: sensor.sonoff_1000aede10_humidity
+  triggers:
+  - entity_id:
+    - sensor.sonoff_1000aede10_humidity
     for:
       hours: 0
       minutes: 5
       seconds: 0
-    platform: numeric_state
-  condition:
+    trigger: numeric_state
+    below: 60
+  conditions:
   - after: '22:00:00'
     before: 06:00:00
     condition: time
@@ -192,10 +288,15 @@
   - condition: state
     entity_id: switch.umidificador
     state: 'on'
-  action:
+  actions:
   - data: {}
     entity_id: switch.umidificador
-    service: switch.turn_off
+    action: switch.turn_off
+  - action: notify.doug
+    metadata: {}
+    data:
+      message: Umidificador desligado
+      title: Aviso ⚠️
   mode: restart
 - id: '1714690111139'
   alias: 'Automação: Modem desligado'
@@ -219,8 +320,8 @@
 - id: '1714690149518'
   alias: 'Automação: Reiniciar modem'
   description: Reinicia modem todo dia de madrugada
-  trigger:
-  - platform: time
+  triggers:
+  - trigger: time
     at: 02:00:00
   condition: []
   action:
@@ -241,407 +342,376 @@
 - id: '1714690329795'
   alias: 'Automação: Aquecedor liga luz do banheiro'
   description: Liga Banheiro e Pressurizador quando o Aquecedor é ligado
-  trigger:
-  - platform: state
-    entity_id:
+  triggers:
+  - entity_id:
     - switch.aquecedor
     to: 'on'
-  condition: []
-  action:
-  - type: turn_on
-    device_id: 255ef4a2b303929b7e237e2f8b2d7779
-    entity_id: 16b966541f8176362aabb113ec0f2f0a
-    domain: light
-  - type: turn_on
-    device_id: 9870321af8067c62ca5b12936982aac2
-    entity_id: 958e5f0b7a03578c593be772f1aa254b
-    domain: switch
+    trigger: state
+  conditions: []
+  actions:
+  - action: light.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: light.banheiro
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.pressurizador
+  - action: media_extractor.play_media
+    metadata: {}
+    target:
+      entity_id: media_player.nestcasa
+    data:
+      media_content_id: http://192.168.1.15:8123/local/audio/robot4.mp3
+      media_content_type: MUSIC
   mode: single
 - id: '1714690476735'
   alias: 'Botão X: Atico'
   description: Liga as luzes do ático
-  trigger:
-  - platform: event
-    event_type: sonoff.remote
+  triggers:
+  - event_type: sonoff.remote
     event_data:
       name: x
-  condition: []
-  action:
-  - service: light.toggle
-    data: {}
+    trigger: event
+  - event_type: sonoff.remote
+    event_data:
+      name: c
+    trigger: event
+  conditions: []
+  actions:
+  - data: {}
     target:
       entity_id:
       - light.luzes_do_atico
+    action: light.toggle
   mode: single
 - id: '1714690527119'
   alias: 'Botão Y: Copa'
   description: Liga a copa
-  trigger:
-  - platform: event
-    event_type: sonoff.remote
+  triggers:
+  - event_type: sonoff.remote
     event_data:
       name: y
-  condition: []
-  action:
-  - service: light.toggle
-    data: {}
-    target:
-      entity_id: light.copa
-  mode: single
-- id: '1714690570951'
-  alias: 'Botão Z: Quintal'
-  description: Liga o quintal
-  trigger:
-  - platform: event
-    event_type: sonoff.remote
-    event_data:
-      name: z
-  condition: []
-  action:
-  - service: light.toggle
-    data: {}
-    target:
-      entity_id: light.luzes_do_quintal
-  mode: single
-- id: '1714690662895'
-  alias: 'Botão A: Quintal'
-  description: Liga o Quintal
-  trigger:
-  - platform: event
-    event_type: sonoff.remote
-    event_data:
-      name: a
-  condition: []
-  action:
-  - data: {}
-    entity_id: light.luzes_do_quintal
-    service: light.toggle
-  mode: restart
-- id: '1714690702578'
-  alias: 'Botão B: Copa'
-  description: Liga a copa
-  trigger:
-  - platform: event
-    event_type: sonoff.remote
+    trigger: event
+  - event_type: sonoff.remote
     event_data:
       name: b
-  condition: []
-  action:
+    trigger: event
+  conditions: []
+  actions:
   - data: {}
-    service: light.toggle
     target:
       entity_id: light.copa
-  mode: restart
-- id: '1714690740394'
-  alias: 'Botão C: Atico'
-  description: Liga o Ático
-  trigger:
-  - platform: event
-    event_type: sonoff.remote
+    action: light.toggle
+  - choose:
+    - conditions:
+      - condition: state
+        entity_id: light.lavanderia
+        state: 'on'
+      sequence:
+      - action: light.turn_off
+        metadata: {}
+        data: {}
+        target:
+          entity_id: light.lavanderia
+  mode: single
+- id: '1714690570951'
+  alias: 'Botão A/Z: Quintal'
+  description: Liga o quintal
+  triggers:
+  - event_type: sonoff.remote
     event_data:
-      name: c
-  condition: []
-  action:
+      name: a
+    trigger: event
+  - event_type: sonoff.remote
+    event_data:
+      name: z
+    trigger: event
+  conditions: []
+  actions:
   - data: {}
-    service: light.toggle
     target:
-      entity_id: light.luzes_do_atico
-  mode: restart
-- id: '1714690833260'
-  alias: 'Notificação: Aviso de item do Calendário [todo]'
-  description: Avisa que tem um lembrete de calendário. Falta conectar o calendario
-    ao google calendar
-  trigger:
-  - platform: calendar
-    event: start
-    offset: -0:1:0
-    entity_id: calendar.home
-  condition: []
-  action:
-  - condition: time
-    after: '22:00:00'
-    before: 07:00:00
-  - wait_for_trigger:
-    - platform: time
-      at: 07:15:00
-  - service: tts.speak
-    data:
-      cache: true
-      media_player_entity_id: media_player.nest
-      message: Você tem um lembrete do calendário.
-    target:
-      entity_id: tts.google_pt_com_br
-  - service: notify.doug
-    data:
-      message: Evento do calendário
+      entity_id: light.luzes_do_quintal
+    action: light.toggle
   mode: single
 - id: '1714692639512'
   alias: 'Luz: Desliga tudo de madrugada '
   description: 'Desliga todas as luzes de madrugada '
-  trigger:
-  - platform: time_pattern
-    hours: '00'
+  triggers:
+  - hours: '00'
     minutes: '00'
     seconds: '00'
-  condition:
+    trigger: time_pattern
+  conditions:
   - condition: state
     entity_id: input_boolean.visitas
     state: 'off'
-  action:
-  - service: scene.turn_on
-    data: {}
+  - condition: numeric_state
+    entity_id: sensor.aquecedor_potencia
+    below: 5
+  actions:
+  - if:
+    - condition: state
+      entity_id: switch.aquecedor
+      state: 'on'
+    then:
+    - wait_for_trigger:
+      - trigger: state
+        entity_id:
+        - switch.aquecedor
+        to: 'off'
+        for:
+          hours: 0
+          minutes: 5
+          seconds: 0
+  - data: {}
     target:
       entity_id: scene.dormir
-  - service: switch.turn_off
-    data: {}
+    action: scene.turn_on
+  - data: {}
     target:
-      entity_id: switch.led_off
+      entity_id:
+      - switch.led_off
+      - switch.pressurizador
+    action: switch.turn_off
   mode: single
 - id: '1714692806151'
   alias: 'Automação: Desliga ventilador quando cai temperatura'
   description: ''
-  trigger:
-  - platform: state
-    entity_id:
+  triggers:
+  - entity_id:
     - sensor.sonoff_1000aede10_temperature
     attribute: temperature
     to: '24'
-  condition: []
-  action:
-  - service: switch.turn_off
-    data: {}
+    trigger: state
+    from: '25'
+  conditions: []
+  actions:
+  - data: {}
     target:
       entity_id:
       - switch.vent_grande
+      - switch.vent_medio
+      - switch.vent_pequeno
+    action: switch.turn_off
   mode: single
 - id: '1714692879789'
   alias: 'Luz: Ligar quintal ao apertar a campainha'
   description: ''
-  trigger:
-  - platform: device
-    type: turned_on
-    device_id: ee576ee7d1c52e536880175f0000a98b
-    entity_id: 85be26fd8cab7461f75324b4b7c9055d
-    domain: switch
-  condition:
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.campainha
+    to: 'on'
+    from: 'off'
+  conditions:
   - condition: state
     entity_id: sun.sun
     state: below_horizon
-  - condition: time
-    after: '18:15:00'
-    before: '18:00:00'
-    weekday:
-    - mon
-    - tue
-    - wed
-    - thu
-    - fri
-  action:
-  - service: light.turn_on
-    data: {}
+  actions:
+  - data: {}
     target:
       entity_id: light.luzes_do_quintal
+    action: light.turn_on
+  - action: script.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - script.campainha
   mode: single
 - id: '1714692983370'
-  alias: 'Luz: Acende Luzes ao abrir o portao a noite'
+  alias: 'Luz: Acende Quintal ao abrir o portao a noite'
   description: Ao abrir o portão à noite, acender luzes
-  trigger:
+  triggers:
   - entity_id:
-    - binary_sensor.portao
-    platform: state
-    to: 'on'
-  condition:
+    - cover.portao
+    to: open
+    trigger: state
+    from: closed
+  conditions:
   - condition: state
     entity_id: sun.sun
     state: below_horizon
-  action:
-  - service: light.turn_on
-    data: {}
+  actions:
+  - data: {}
     target:
       entity_id: light.luzes_do_quintal
+    action: light.turn_on
   mode: single
-- id: '1714693397399'
-  alias: 'Luz: Apaga Quintal ao chegar em casa'
-  description: ''
-  trigger:
-  - platform: state
-    entity_id:
-    - binary_sensor.portao_aberto
-    to: 'off'
-    from: 'on'
-    for:
-      hours: 0
-      minutes: 5
-      seconds: 0
-  condition:
-  - condition: state
-    entity_id: light.luzes_do_quintal
-    state: 'on'
-  - condition: state
-    entity_id: input_boolean.visitas
-    state: 'off'
-  - condition: template
-    value_template: '{{ (as_timestamp(now()) - as_timestamp(states.switch.portao.last_changed.astimezone()))
-      < 300 }}'
-  - condition: template
-    value_template: '{{ (as_timestamp(utcnow()) - as_timestamp(states.sensor.tempo_online.state))
-      > 330 }}'
-  action:
-  - delay:
-      hours: 0
-      minutes: 0
-      seconds: 30
-      milliseconds: 0
-  - service: light.turn_on
-    data: {}
-    target:
-      device_id: 1bf1258852bb3f09074cdd4ba088a65e
-  - delay:
-      hours: 0
-      minutes: 2
-      seconds: 0
-      milliseconds: 0
-  - service: light.turn_off
-    data: {}
-    entity_id: light.luzes_do_quintal
-  mode: restart
 - id: '1714693529482'
   alias: 'Notificação: portão aberto'
   description: Informa se o portão foi acionado
-  trigger:
-  - entity_id:
-    - binary_sensor.portao
-    platform: state
-    to: 'on'
+  triggers:
+  - trigger: state
+    entity_id:
+    - cover.portao
+    from: closed
     for:
       hours: 0
       minutes: 0
-      seconds: 1
-  condition: []
-  action:
-  - service: tts.speak
-    data:
-      cache: true
-      media_player_entity_id: media_player.nestcasa
-      message: Portão aberto.
-    target:
-      entity_id: tts.google_pt_com_br
+      seconds: 0
+    to: open
+  conditions: []
+  actions:
+  - alias: Anuncia no nest
+    if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+    - condition: time
+      after: 07:00:00
+      before: '23:00:00'
+      weekday:
+      - mon
+      - tue
+      - wed
+      - thu
+      - sun
+      - fri
+      - sat
+    then:
+    - metadata: {}
+      data:
+        cache: true
+        media_player_entity_id: media_player.nestcasa
+        message: Portão aberto
+      target:
+        entity_id: tts.google_pt_com_br
+      action: tts.speak
+  - metadata: {}
+    data: {}
+    action: script.fotorua_portao
+  - data: {}
+    action: script.fotovarandaportao
   - delay:
       hours: 0
       minutes: 0
-      seconds: 2
+      seconds: 3
       milliseconds: 0
-    enabled: true
-  - data:
+    enabled: false
+  - parallel:
+    - metadata: {}
+      data: {}
+      action: script.definir_horario_de_ultimao_portao_aberto
+    - action: notify.send_message
+      target:
+        entity_id: notify.doug
       data:
-        clickAction: /lovelace/camera
-        push:
-          badge: 1
-      message: O portão foi aberto às {{states('sensor.time')}}
-    service: notify.all_devices
-  - service: script.fotorua
-    metadata: {}
-    data: {}
-  - service: script.fotovaranda
-    data: {}
-  - service: script.definir_horario_de_ultimao_portao_aberto
-    metadata: {}
-    data: {}
+        message: Portão aberto às {{ now().strftime('%H:%M:%S') }}!
+        title: 'Portão '
   mode: single
 - id: '1714693592973'
   alias: 'Luz: Teto(LED) on'
   description: Acende o teto quando o sol se põe
-  trigger:
-  - platform: sun
-    event: sunset
-  condition:
+  triggers:
+  - event: sunset
+    trigger: sun
+  conditions:
   - condition: state
     entity_id: media_player.lg_webos_smart_tv
     state: 'on'
-  action:
-  - service: light.turn_on
-    data:
+    for:
+      hours: 0
+      minutes: 1
+      seconds: 0
+  actions:
+  - data:
       transition: 10
       brightness_pct: 40
     target:
       entity_id: light.teto
+    action: light.turn_on
   mode: single
 - id: '1714693639427'
-  alias: 'Timer: Quintal 15min'
+  alias: 'Timer: Inicia contagem Quintal'
   description: Desliga luzes do quintal em 15 minutos
-  trigger:
+  triggers:
   - entity_id:
     - light.luzes_do_quintal
-    for:
-      hours: 0
-      minutes: 10
-      seconds: 0
-    platform: state
     to: 'on'
-  condition:
+    trigger: state
+  conditions:
   - condition: state
     entity_id: input_boolean.visitas
     state: 'off'
-  action:
-  - delay:
-      hours: 0
-      minutes: 0
-      seconds: 30
-      milliseconds: 0
-  - data: {}
-    entity_id: light.luzes_do_quintal
-    service: light.turn_off
+  actions:
+  - action: timer.start
+    metadata: {}
+    data: {}
+    target:
+      entity_id: timer.quintal
   mode: restart
 - id: '1714693666101'
   alias: 'Timer: Fundos 1h'
   description: ''
-  trigger:
+  triggers:
   - entity_id: light.fundos
     for:
       hours: 1
       minutes: 0
       seconds: 0
     from: 'off'
-    platform: state
     to: 'on'
-  condition:
+    trigger: state
+  conditions:
   - condition: state
     entity_id: input_boolean.visitas
     state: 'off'
-  action:
+  actions:
   - data: {}
     entity_id: light.fundos
-    service: light.turn_off
-  - service: notify.all_devices
+    action: light.turn_off
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
     data:
-      message: Luz dos fundos apagada após 1h acesa
+      message: Luz dos fundos apagada!
+      title: 'Automação '
   mode: restart
 - id: '1714693736411'
-  alias: Volume Nest
+  alias: 'Automação: Abaixa Volume do Nest'
   description: Diminui volume do Nest a noite para 3
-  trigger:
-  - platform: time_pattern
-    hours: '22'
+  triggers:
+  - hours: '22'
     seconds: '50'
     minutes: '30'
-  condition:
+    trigger: time_pattern
+    enabled: false
+  - trigger: time
+    at: '22:30:00'
+  conditions:
   - condition: state
     entity_id: input_boolean.visitas
     state: 'off'
-  action:
-  - data:
+  - condition: not
+    conditions:
+    - condition: device
+      device_id: d043c8d6f33666e12324bf35edb4789a
+      domain: media_player
+      entity_id: a0d5e180db0dba82b62e40a680cd9666
+      type: is_playing
+  actions:
+  - action: media_player.volume_set
+    metadata: {}
+    target:
+      entity_id: media_player.nestcasa
+    data:
       volume_level: 0.3
-    entity_id: media_player.nestcasa
-    service: media_player.volume_set
   mode: single
 - id: '1714693869020'
   alias: TVLG ligada a mais de duas horas
   description: ''
-  trigger:
-  - platform: numeric_state
-    entity_id: sensor.lgtv_hoje
+  triggers:
+  - entity_id:
+    - sensor.tvhoje
     above: '2'
-  condition:
+    trigger: numeric_state
+  conditions:
   - condition: time
     after: 08:00
     before: '19:00'
@@ -656,64 +726,45 @@
     state: 'on'
   - condition: not
     conditions:
-    - condition: state
-      entity_id: media_player.lg_webos_smart_tv
-      state: Live TV
-      attribute: source
-      for:
-        hours: 1
-        minutes: 0
-        seconds: 0
-    - condition: state
-      entity_id: media_player.lg_webos_smart_tv
-      attribute: source
-      state: HDMI 3
-      for:
-        hours: 1
-        minutes: 0
-        seconds: 0
-  action:
-  - service: notify.doug
-    data:
+    - condition: template
+      value_template: "{{ is_state_attr('media_player.lg_webos_smart_tv', 'source',
+        'Live TV') and\n   now() - states.media_player.lg_webos_smart_tv.last_changed
+        >= timedelta(hours=1) }}"
+    - condition: template
+      value_template: "{{ is_state_attr('media_player.lg_webos_smart_tv', 'source',
+        'HDMI 3') and\n   now() - states.media_player.lg_webos_smart_tv.last_changed
+        >= timedelta(hours=1) }}  "
+  actions:
+  - data:
       message: Mais de duas horas de desenho seguidas
-  - service: script.tv_lg_mute
-    data: {}
+    action: notify.send_message
+    target:
+      entity_id: notify.doug
+  - data: {}
     enabled: false
-  - service: tts.speak
-    data:
+    action: script.tv_lg_mute
+  - data:
       cache: true
       media_player_entity_id: media_player.nestcasa
       message: Ícaro, já assistiu muita tela hoje. Vou desligar a TV.
     target:
       entity_id: tts.google_pt_com_br
+    action: tts.speak
   - delay:
       hours: 0
       minutes: 0
       seconds: 30
       milliseconds: 0
-  - service: media_player.turn_off
-    target:
+  - target:
       entity_id: media_player.lg_webos_smart_tv
     data: {}
+    action: media_player.turn_off
   mode: restart
-- id: '1715135646771'
-  alias: 'Automação: Desliga ventilador'
-  description: 1h30
-  trigger:
-  - platform: time
-    at: 01:30:00
-  condition: []
-  action:
-  - type: turn_off
-    device_id: bf865e85de6417df5eeedfa5a49b8edd
-    entity_id: 43ae4537fb21e52566a7afa2d5fdec4c
-    domain: fan
-  mode: single
 - id: '1715783876497'
   alias: 'Automação: Fiz Cocô'
   description: Registra quando se faz cocô
-  trigger:
-  - platform: state
+  triggers:
+  - trigger: state
     entity_id:
     - input_button.botao_coco
     to:
@@ -745,101 +796,100 @@
 - id: '1716130499501'
   alias: 'Camera: Foto da Rua 5min'
   description: Tira uma foto da rua a cada minutos
-  trigger:
-  - platform: time_pattern
+  triggers:
+  - trigger: time_pattern
     minutes: /5
-  condition: []
-  action:
-  - service: script.fotorua
+  conditions: []
+  actions:
+  - action: script.fotorua
     metadata: {}
     data: {}
   mode: single
 - id: '1716167942212'
   alias: 'Automação: O IP Mudou'
   description: Avisa quando o IP da casa muda
-  trigger:
-  - platform: state
-    entity_id:
+  triggers:
+  - entity_id:
     - sensor.myip
     to:
     for:
       hours: 0
       minutes: 1
       seconds: 0
-  condition: []
-  action:
-  - service: notify.doug
-    data:
-      message: O IP externo do servidor mudou
+    trigger: state
+  conditions: []
+  actions:
+  - data:
+      message: O IP externo do servidor mudou às {{states('sensor.time')}}
       title: MeuIP
+    action: notify.send_message
+    target:
+      entity_id: notify.doug
   mode: single
 - id: '1716288287502'
   alias: 'Notificação: Celular Doug carregado'
   description: ''
-  trigger:
-  - platform: state
-    entity_id:
-    - sensor.xrn12pp_battery_level
-    to: '100'
-  condition:
+  triggers:
+  - entity_id:
+    - sensor.doug_battery_state
+    to: full
+    trigger: state
+  conditions:
   - condition: time
     after: 07:00:00
     before: '22:00:00'
-  - condition: state
-    entity_id: sensor.xrn12pp_battery_state
-    state: full
-  - condition: state
-    entity_id: binary_sensor.xrn12pp_device_locked
-    state: 'on'
-    for:
-      hours: 0
-      minutes: 0
-      seconds: 10
-  action:
-  - service: tts.speak
-    metadata: {}
-    data:
-      cache: true
-      media_player_entity_id: media_player.nestcasa
-      message: Celular carregado
-    target:
-      entity_id: tts.google_pt_com_br
+  actions:
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+    then:
+    - metadata: {}
+      data:
+        cache: true
+        media_player_entity_id: media_player.nestcasa
+        message: Celular carregado
+      target:
+        entity_id: tts.google_pt_com_br
+      action: tts.speak
   mode: single
 - id: '1716313053631'
-  alias: 'Notificação: Atualização do HA disponível'
+  alias: 'Atualização: Home Assistant'
   description: Envia notificação que existe nova versão
-  trigger:
-  - platform: state
-    entity_id:
+  triggers:
+  - entity_id:
     - binary_sensor.home_assistant_versions_update_available
     to: 'on'
-  condition: []
-  action:
-  - service: notify.doug
-    metadata: {}
+    trigger: state
+    from: 'off'
+  conditions: []
+  actions:
+  - metadata: {}
     data:
-      message: Aviso! Atualização do HA disponível
+      data:
+        clickAction: https://github.com/home-assistant/core/releases
+        push:
+          badge: 1
+      message: Aviso! Atualização do HA disponível às {{states('sensor.time')}}
       title: UPDATE
+    action: notify.send_message
+    target:
+      entity_id: notify.doug
   mode: single
 - id: '1716427970514'
   alias: 'Notificação: HA Reiniciou'
   description: ''
-  trigger:
-  - platform: homeassistant
-    event: start
-  condition: []
-  action:
-  - service: input_select.set_options
-    target:
-      entity_id: input_select.coco
-    data:
-      options:
-      - Líquido
-      - Mole
-      - Firme
-      - Duro
-  - service: notify.doug
+  triggers:
+  - event: start
+    trigger: homeassistant
+  conditions: []
+  actions:
+  - action: notify.send_message
     metadata: {}
+    target:
+      entity_id: notify.doug
     data:
       message: Home Assitant reiniciou!
       title: Aviso!
@@ -847,42 +897,43 @@
 - id: '1716487227754'
   alias: 'Notificação: A lua mudou'
   description: ''
-  trigger:
-  - platform: state
-    entity_id:
-    - sensor.moon_fase
+  triggers:
+  - entity_id:
+    - sensor.fase_da_lua
     to:
     for:
       hours: 0
       minutes: 0
       seconds: 0
-  condition: []
-  action:
-  - service: notify.all_devices
-    metadata: {}
+    trigger: state
+  conditions: []
+  actions:
+  - metadata: {}
     data:
-      message: A lua mudou para {{ states.sensor.moon_phases.state }}
+      message: A lua mudou para {{ states('sensor.fase_da_lua') }}
       title: "\U0001F31A Olhe para o céu!"
+    action: notify.send_message
+    target:
+      entity_id: notify.all_devices
   mode: single
 - id: '1716998921539'
   alias: 'Notificação: Arroz pronto'
   description: avisa que o arroz está pronto
-  trigger:
-  - platform: template
-    value_template: '{{states.switch.arrozeira.attributes.current_consumption < 300
+  triggers:
+  - value_template: '{{states.switch.arrozeira.attributes.current_consumption < 300
       and states.switch.arrozeira.attributes.current_consumption > 0}}'
     enabled: false
-  - platform: numeric_state
-    entity_id:
-    - sensor.potencia_arrozeira
+    trigger: template
+  - entity_id:
+    - sensor.arrozeira_energia
     for:
       hours: 0
       minutes: 0
       seconds: 15
-    attribute: raw_state
     above: 0
     below: 300
-  condition:
+    trigger: numeric_state
+  conditions:
   - condition: state
     entity_id: switch.arrozeira
     state: 'on'
@@ -890,129 +941,190 @@
       hours: 0
       minutes: 5
       seconds: 0
-  action:
-  - service: tts.speak
+  actions:
+  - action: switch.turn_off
     metadata: {}
-    data:
-      cache: true
-      media_player_entity_id: media_player.nestcasa
-      message: O Arroz está pronto
+    data: {}
     target:
-      entity_id: tts.google_pt_com_br
-  - type: turn_off
-    device_id: bfb6a76261235d3d4b9d890fbf715c63
-    entity_id: 93f6c0b33c962d18d8795552fde5d4af
-    domain: switch
+      entity_id: switch.arrozeira
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+        for:
+          hours: 0
+          minutes: 1
+          seconds: 0
+    then:
+    - metadata: {}
+      data:
+        cache: true
+        media_player_entity_id: media_player.nestcasa
+        message: O Arroz está pronto
+      target:
+        entity_id: tts.google_pt_com_br
+      action: tts.speak
+    else:
+    - action: notify.send_message
+      target:
+        entity_id: notify.doug
+      metadata: {}
+      data:
+        message: O Arroz está pronto
+        title: 'Arroz:'
   mode: single
 - id: '1717855323595'
   alias: 'Camera: Foto Varanda Quando Movimento'
   description: ''
-  trigger:
-  - platform: state
-    entity_id:
+  triggers:
+  - entity_id:
     - binary_sensor.varanda_cell_motion_detection
     to: 'on'
-  condition: []
-  action:
-  - service: script.fotovaranda
-    data: {}
-  mode: single
+    trigger: state
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.varanda_cell_motion_detection
+    state: 'off'
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 30
+  actions:
+  - data: {}
+    action: script.fotovaranda
+  mode: queued
+  max: 10
 - id: '1720570111386'
   alias: 'Automação: Liga pressurizador'
   description: Liga pressurizador para lavar roupa
-  trigger:
-  - platform: state
+  triggers:
+  - entity_id:
+    - switch.lava_roupas_2
+    from:
+    - 'off'
+    to:
+    - 'on'
+    trigger: state
+  - trigger: state
     entity_id:
-    - switch.lava_roupas
-    from: 'off'
+    - switch.aquecedor
     to: 'on'
-  condition: []
-  action:
-  - type: turn_on
-    device_id: 9870321af8067c62ca5b12936982aac2
-    entity_id: 958e5f0b7a03578c593be772f1aa254b
-    domain: switch
+    from:
+  - trigger: state
+    entity_id:
+    - switch.lava_louca
+    from:
+    to: 'on'
+  conditions:
+  - condition: state
+    entity_id: input_boolean.sem_agua
+    state: 'off'
+  - condition: state
+    entity_id: switch.pressurizador_2
+    state:
+    - 'off'
+  - condition: time
+    after: 07:00:00
+    before: '23:59:00'
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.pressurizador_2
   mode: single
 - id: '1721755931643'
   alias: 'Camera: Foto da Varanda 5min'
   description: Tira uma foto da Varanda a cada 5 minutos
-  trigger:
-  - platform: time_pattern
+  triggers:
+  - trigger: time_pattern
     minutes: /5
-  condition: []
-  action:
-  - service: script.fotovaranda
+  conditions: []
+  actions:
+  - action: script.fotovaranda
     data: {}
-  mode: single
-- id: '1722546640563'
-  alias: 'Automação: Liga a chaleira'
-  description: Liga a chaleira pela manhã
-  trigger:
-  - platform: time_pattern
-    hours: '7'
-    minutes: '0'
-    seconds: '0'
-  condition:
-  - condition: state
-    entity_id: binary_sensor.workday
-    state: 'on'
-  action:
-  - type: turn_on
-    device_id: 71bc212d9ad1be701c356772f92b1fda
-    entity_id: 29487571840c02deb786c1a08541164e
-    domain: switch
   mode: single
 - id: '1722590864592'
   alias: 'Notificação: água da chaleira ferveu'
   description: Envia no nest notificação
-  trigger:
-  - platform: numeric_state
-    entity_id:
-    - sensor.potencia_chaleira
+  triggers:
+  - entity_id:
+    - sensor.chaleira_energia
     for:
       hours: 0
       minutes: 0
       seconds: 5
-    attribute: raw_state
     below: 10
-  condition:
+    trigger: numeric_state
+  conditions:
   - condition: state
-    state: 'on'
+    state:
+    - 'on'
     for:
       hours: 0
-      minutes: 1
-      seconds: 0
+      minutes: 0
+      seconds: 30
     entity_id: switch.chaleira
-  action:
-  - service: tts.speak
+  actions:
+  - action: switch.turn_off
     metadata: {}
-    data:
-      cache: true
-      media_player_entity_id: media_player.nestcasa
-      message: A água da chaleira ferveu
+    data: {}
     target:
-      entity_id: tts.google_pt_com_br
-  - type: turn_off
-    device_id: 71bc212d9ad1be701c356772f92b1fda
-    entity_id: 29487571840c02deb786c1a08541164e
-    domain: switch
+      entity_id: switch.chaleira
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+        for:
+          hours: 0
+          minutes: 1
+          seconds: 0
+    then:
+    - metadata: {}
+      data:
+        cache: true
+        media_player_entity_id: media_player.nestcasa
+        message: A água da chaleira ferveu
+      target:
+        entity_id: tts.google_pt_com_br
+      action: tts.speak
+    else:
+    - action: notify.send_message
+      target:
+        entity_id: notify.doug
+      metadata: {}
+      data:
+        message: A água da chaleira ferveu
+        title: 'Chaleira:'
   mode: single
 - id: '1723476353176'
   alias: 'Automação: Ligar tv no almoço '
   description: ''
-  trigger:
-  - platform: time
-    at: '11:50:00'
-  condition:
+  triggers:
+  - at: '11:50:00'
+    trigger: time
+  conditions:
   - condition: state
     entity_id: binary_sensor.workday
     state: 'on'
-  action:
+  - condition: state
+    entity_id: calendar.brasil_pr
+    state: 'off'
+  actions:
   - metadata: {}
     data: {}
     target:
       entity_id: switch.tv_q_power
     action: switch.toggle
+  - action: media_player.media_pause
+    metadata: {}
+    data: {}
+    target:
+      entity_id: media_player.nestcasa
   - delay:
       hours: 1
       minutes: 40
@@ -1028,39 +1140,35 @@
 - id: '1723797946906'
   alias: 'Automação: Desliga pressurizador '
   description: ''
-  trigger:
-  - platform: time
-    at: 01:00:00
-  condition:
+  triggers:
+  - at: 01:00:00
+    trigger: time
+  conditions:
   - condition: device
     type: is_off
-    device_id: 255ef4a2b303929b7e237e2f8b2d7779
-    entity_id: 16b966541f8176362aabb113ec0f2f0a
+    device_id: 9caa7f9da2aa3489a190d5247a3c8c9e
+    entity_id: 182b496064d5952efc35612b6ab20be2
     domain: light
-    for:
-      hours: 0
-      minutes: 1
-      seconds: 0
-  action:
-  - type: turn_off
-    device_id: 9870321af8067c62ca5b12936982aac2
-    entity_id: 958e5f0b7a03578c593be772f1aa254b
-    domain: switch
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.pressurizador_2
   mode: single
 - id: '1724850192284'
   alias: 'Automação: desligar a cafeteira '
   description: Envia no nest notificação
-  trigger:
-  - platform: numeric_state
-    entity_id:
-    - sensor.potencia_cafeteira
+  triggers:
+  - entity_id:
+    - sensor.cafeteira_energia
     for:
       hours: 0
       minutes: 0
       seconds: 5
-    attribute: raw_state
     below: 10
-  condition:
+    trigger: numeric_state
+  conditions:
   - condition: state
     state: 'on'
     for:
@@ -1075,7 +1183,7 @@
       hours: 0
       minutes: 0
       seconds: 30
-  action:
+  actions:
   - metadata: {}
     data:
       cache: true
@@ -1084,33 +1192,34 @@
     target:
       entity_id: tts.google_pt_com_br
     action: tts.speak
-  - type: turn_off
-    device_id: b0606960ec74d23a4537c1706b0a2338
-    entity_id: 712506c9b264c39c1adea3fdb90d677f
-    domain: switch
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.cafeteira
   mode: single
 - id: '1724955117240'
   alias: 'Automação: Panela de pressão '
   description: Envia no nest notificação
-  trigger:
-  - platform: numeric_state
-    entity_id:
-    - sensor.potencia_panela_de_pressao
+  triggers:
+  - entity_id:
+    - sensor.panela_de_pressao_energia
     for:
       hours: 0
-      minutes: 0
-      seconds: 5
-    attribute: raw_state
+      minutes: 30
+      seconds: 0
     below: 50
-  condition:
+    trigger: numeric_state
+  conditions:
   - condition: state
-    state: 'on'
+    state:
+    - 'on'
     for:
       hours: 1
       minutes: 0
       seconds: 0
-    entity_id: switch.panela_de_pressao
-  action:
+    entity_id: switch.panela_de_pressao_2
+  actions:
   - metadata: {}
     data:
       cache: true
@@ -1119,72 +1228,175 @@
     target:
       entity_id: tts.google_pt_com_br
     action: tts.speak
-  - type: turn_off
-    device_id: 94dd321017beed62d15685453051f7bc
-    entity_id: 46a56d61d3a92c96f8566650fa1a445f
-    domain: switch
     enabled: false
   - action: notify.doug
     metadata: {}
     data:
       message: Panela de pressão desligada
-      title: Panela
+      title: Panela de pressão
+      data:
+        actions:
+        - action: TURN_OFF
+          title: Desligar Panela de pressão às {{states('sensor.time')}}
+  - wait_for_trigger:
+    - event_type: mobile_app_notification_action
+      event_data:
+        action: TURN_OFF
+      trigger: event
+      context: {}
+    timeout:
+      hours: 1
+      minutes: 0
+      seconds: 0
+      milliseconds: 0
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.panela_de_pressao_2
   mode: single
 - id: '1725245755273'
   alias: 'Automação: lava louças terminou'
-  description: Envia no nest notificação
-  trigger:
-  - platform: numeric_state
+  description: Notifica celulares 1x com horário de término e anuncia no Nest a cada
+    1h até desligar a tomada
+  triggers:
+  - trigger: numeric_state
     entity_id:
-    - sensor.potencia_lava_loucas
+    - sensor.lava_louca_potencia
+    above: 100
     for:
-      hours: 0
-      minutes: 0
-      seconds: 5
-    attribute: raw_state
-    below: 10
-  condition:
+      minutes: 1
+  conditions:
   - condition: state
+    entity_id: switch.lava_louca
     state: 'on'
-    for:
-      hours: 0
-      minutes: 28
-      seconds: 0
-    entity_id: switch.lava_loucas
-  action:
-  - metadata: {}
+  actions:
+  - wait_for_trigger:
+    - trigger: state
+      entity_id: switch.lava_louca
+      to: 'off'
+    timeout:
+      minutes: 30
+    continue_on_timeout: true
+  - if:
+    - condition: state
+      entity_id: switch.lava_louca
+      state: 'off'
+    then:
+    - stop: Tomada desligada antes de finalizar o ciclo
+  - if:
+    - condition: numeric_state
+      entity_id: sensor.lava_louca_potencia
+      above: 5
+    then:
+    - wait_for_trigger:
+      - trigger: numeric_state
+        entity_id: sensor.lava_louca_potencia
+        below: 5
+        for:
+          minutes: 3
+      - trigger: state
+        entity_id: switch.lava_louca
+        to: 'off'
+  - if:
+    - condition: state
+      entity_id: switch.lava_louca
+      state: 'off'
+    then:
+    - stop: Tomada desligada ao fim do ciclo
+  - action: notify.all_devices
     data:
-      cache: true
-      media_player_entity_id: media_player.nestcasa
-      message: A louça está lavada. Hora de secar.
-    target:
-      entity_id: tts.google_pt_com_br
-    action: tts.speak
-  - type: turn_off
-    device_id: 3376d904ec92c3fd69928b3df500dea3
-    entity_id: 0d0ba1721ecf4cffd0dc24f9049c7aeb
-    domain: switch
+      title: Lava-louças terminou
+      message: Ciclo concluído às {{ now().strftime('%H:%M') }}. Abra a porta para
+        secar e guardar.
+      data:
+        tag: lava_louca_fim
+        actions:
+        - action: TURN_OFF_LAVA_LOUCA
+          title: Desligar Lava Louças
+  - repeat:
+      while:
+      - condition: state
+        entity_id: switch.lava_louca
+        state: 'on'
+      sequence:
+      - if:
+        - condition: time
+          after: 08:00:00
+          before: '22:30:00'
+        - condition: not
+          conditions:
+          - condition: state
+            entity_id: media_player.nestcasa
+            state: playing
+            for:
+              minutes: 1
+        then:
+        - action: tts.speak
+          target:
+            entity_id: tts.google_pt_com_br
+          data:
+            cache: true
+            media_player_entity_id: media_player.nestcasa
+            message: A louça está lavada. Hora de secar.
+          continue_on_error: true
+      - wait_for_trigger:
+        - trigger: state
+          entity_id: switch.lava_louca
+          to: 'off'
+          id: tomada_desligada
+        - trigger: event
+          event_type: mobile_app_notification_action
+          event_data:
+            action: TURN_OFF_LAVA_LOUCA
+          id: botao_desligar
+        timeout:
+          hours: 1
+        continue_on_timeout: true
+      - if:
+        - condition: template
+          value_template: '{{ wait.trigger is not none and wait.trigger.id == ''botao_desligar''
+            }}'
+        then:
+        - action: switch.turn_off
+          target:
+            entity_id: switch.lava_louca
+        - if:
+          - condition: time
+            after: 08:00:00
+            before: '22:30:00'
+          then:
+          - action: tts.speak
+            target:
+              entity_id: tts.google_pt_com_br
+            data:
+              cache: true
+              media_player_entity_id: media_player.nestcasa
+              message: Lava louças desligada.
+            continue_on_error: true
+        - stop: Lava-louças desligada pelo botão da notificação
   mode: single
 - id: '1725288928091'
   alias: 'Automação: Fazer arroz'
   description: Liga chaleira e arrozeira
-  trigger:
-  - platform: time
-    at: '12:00:00'
-  condition:
+  triggers:
+  - at: '12:00:00'
+    trigger: time
+  conditions:
   - condition: state
     entity_id: input_boolean.fazer_almoco
     state: 'on'
-  action:
-  - type: turn_on
-    device_id: 71bc212d9ad1be701c356772f92b1fda
-    entity_id: 29487571840c02deb786c1a08541164e
-    domain: switch
-  - type: turn_on
-    device_id: bfb6a76261235d3d4b9d890fbf715c63
-    entity_id: 93f6c0b33c962d18d8795552fde5d4af
-    domain: switch
-  - action: notify.doug
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - switch.arrozeira_2
+      - switch.chaleira_2
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
     metadata: {}
     data:
       message: Fazendo arroz
@@ -1206,10 +1418,10 @@
 - id: '1725447527649'
   alias: 'Rotina: desliga copa de manhã '
   description: ''
-  trigger:
-  - platform: time
-    at: 07:30:00
-  condition:
+  triggers:
+  - at: 07:25:00
+    trigger: time
+  conditions:
   - condition: state
     entity_id: input_boolean.visitas
     state: 'off'
@@ -1221,21 +1433,29 @@
       minutes: 1
       seconds: 0
     enabled: false
-  action:
-  - action: switch.turn_on
-    metadata: {}
-    data: {}
-    target:
-      entity_id: switch.tv_q_power
+  - condition: state
+    entity_id: binary_sensor.workday
+    state: 'on'
+  - condition: state
+    entity_id: calendar.brasil_pr
+    state: 'off'
+  actions:
   - action: light.turn_off
     metadata: {}
     data: {}
     target:
       entity_id: light.jantar
-  - type: turn_off
-    device_id: cbd0d026fb9a265145e4b586b61187db
-    entity_id: 3d1957fc475e7d576d8a04a5d9fb2666
-    domain: light
+  - wait_for_trigger:
+    - trigger: state
+      entity_id:
+      - cover.portao
+      to: open
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.tv_q_power
+    enabled: false
   - delay:
       hours: 0
       minutes: 5
@@ -1245,18 +1465,26 @@
     metadata: {}
     data: {}
     target:
-      entity_id: light.copa
+      entity_id:
+      - light.copa
+      - light.icaro
+      - light.casal
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.note
   mode: single
 - id: '1725491690763'
   alias: 'Notifica: lixo reciclável '
   description: ''
-  trigger:
-  - platform: calendar
-    event: start
-    offset: '8:45:0'
+  triggers:
+  - event: start
+    offset: 0:0:0
     entity_id: calendar.home
-  condition: []
-  action:
+    trigger: calendar
+  conditions: []
+  actions:
   - action: tts.speak
     metadata: {}
     data:
@@ -1269,74 +1497,3033 @@
 - id: '1726005169487'
   alias: 'Automação: desliga forno depois de 1h30'
   description: ''
-  trigger:
-  - platform: device
-    type: turned_on
-    device_id: 92c205f0465945202416b85991e852f2
-    entity_id: 49a8da8a63702bce1a734ff02055ef4d
-    domain: switch
-    for:
-      hours: 1
-      minutes: 30
-      seconds: 0
-  condition: []
-  action:
-  - type: turn_off
-    device_id: 92c205f0465945202416b85991e852f2
-    entity_id: 49a8da8a63702bce1a734ff02055ef4d
-    domain: switch
+  triggers: []
+  conditions:
+  - condition: numeric_state
+    entity_id: sensor.forno_potencia
+    below: 10
+  actions:
   - action: notify.doug
     metadata: {}
     data:
-      message: O forno desligou depois de 1h30
+      message: O forno ainda está ligado
       title: Forno desligado!
+      data:
+        actions:
+        - action: TURN_OFF
+          title: Desligar Forno
+  - wait_for_trigger:
+    - event_type: mobile_app_notification_action
+      event_data:
+        action: TURN_OFF
+      trigger: event
+      context: {}
+    continue_on_timeout: true
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.forno
+  - metadata: {}
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: Forno desligado
+    target:
+      entity_id: tts.google_pt_com_br
+    action: tts.speak
   mode: single
 - id: '1726538136638'
   alias: 'Automação: liga pressurizador de manhã '
   description: ''
-  trigger:
-  - platform: time
-    at: 07:00:00
-  condition: []
-  action:
-  - type: turn_on
-    device_id: 9870321af8067c62ca5b12936982aac2
-    entity_id: 958e5f0b7a03578c593be772f1aa254b
-    domain: switch
+  triggers:
+  - at: 07:00:00
+    trigger: time
+  - at: '11:00:00'
+    trigger: time
+  conditions:
+  - condition: state
+    entity_id: input_boolean.sem_agua
+    state: 'off'
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.pressurizador
   mode: single
 - id: '1727174221041'
-  alias: 'Rotina: 7h10 acende luzes'
+  alias: 'Rotina: acende luzes pela manhã de trabalho'
   description: ''
-  trigger:
-  - platform: time
-    at: 07:10:00
-  condition:
+  triggers:
+  - at: 07:05:00
+    id: acender_luz
+    trigger: time
+  - at: 07:10:00
+    id: clima
+    trigger: time
+  - at: 07:15:00
+    id: hora_1
+    trigger: time
+  - at: 07:25:00
+    id: hora_2
+    trigger: time
+  - at: 07:30:00
+    id: sair
+    trigger: time
+  conditions:
   - condition: state
     entity_id: binary_sensor.workday
     state: 'on'
-  action:
-  - type: turn_on
-    device_id: 04b4ff627584835f55420dc7ca50ce3c
-    entity_id: 3e09fc4099efd21acc4406fcfc0a084e
-    domain: light
-  - type: turn_on
-    device_id: 9994315320d9d2c9a05749766eb8d5d6
-    entity_id: 9cdd066ca23cd43a3fccbceab0c7ae7d
-    domain: light
+  - condition: state
+    entity_id: calendar.brasil_pr
+    state: 'off'
+  - condition: state
+    entity_id: input_boolean.viajando
+    state:
+    - 'off'
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: acender_luz
+      sequence:
+      - action: light.turn_on
+        metadata: {}
+        data: {}
+        target:
+          entity_id:
+          - light.copa
+    - conditions:
+      - condition: trigger
+        id: clima
+      sequence:
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.forecast_home
+        data:
+          type: daily
+        response_variable: previsao
+      - action: tts.speak
+        target:
+          entity_id: tts.google_pt_com_br
+        data:
+          cache: true
+          media_player_entity_id: media_player.nestcasa
+          message: São {{ now().strftime('%H:%M') }}.
+    - conditions:
+      - condition: trigger
+        id: hora_1
+      sequence:
+      - action: tts.speak
+        target:
+          entity_id: tts.google_pt_com_br
+        data:
+          cache: true
+          media_player_entity_id: media_player.nestcasa
+          message: 'Bom dia. A previsão para hoje é {{ state_translated(''weather.forecast_home'')
+            }}, com temperatura atual de {{ state_attr(''weather.forecast_home'',
+            ''temperature'') | round }} graus. A mínima será de {{ previsao[''weather.forecast_home''].forecast[0].templow
+            | round }} graus e a máxima de {{ previsao[''weather.forecast_home''].forecast[0].temperature
+            | round }} graus. {% if previsao[''weather.forecast_home''].forecast[0].precipitation
+            > 0 %} Há previsão de chuva para hoje, levem guarda-chuva. {% endif %}
+
+            '
+    - conditions:
+      - condition: trigger
+        id: hora_2
+      sequence:
+      - action: tts.speak
+        target:
+          entity_id: tts.google_pt_com_br
+        data:
+          cache: true
+          media_player_entity_id: media_player.nestcasa
+          message: "São {{ now().strftime('%H:%M') }}. {% if is_number(states('sensor.waze_trajeto_escola'))
+            %}\n  O trajeto até a escola está levando cerca de {{ states('sensor.waze_trajeto_escola')
+            | round }} minutos.\n{% endif %}"
+    - conditions:
+      - condition: trigger
+        id: sair
+      sequence:
+      - action: tts.speak
+        target:
+          entity_id: tts.google_pt_com_br
+        data:
+          cache: true
+          media_player_entity_id: media_player.nestcasa
+          message: "São {{ now().strftime('%H:%M') }}. Está na hora de levar o Ícaro
+            para a escola.\n{% if is_number(states('sensor.waze_trajeto_escola'))
+            %}\n  O trajeto até a escola está levando cerca de {{ states('sensor.waze_trajeto_escola')
+            | round }} minutos.\n{% endif %}"
   mode: single
 - id: '1727226318476'
   alias: 'Automação: fazer chá '
   description: ''
-  trigger:
-  - platform: time
-    at: 07:05:00
-  condition:
+  triggers:
+  - at: 07:05:00
+    trigger: time
+  conditions:
   - condition: state
     entity_id: input_boolean.fazer_cha
     state: 'on'
-  action:
-  - type: turn_on
-    device_id: b0606960ec74d23a4537c1706b0a2338
-    entity_id: 712506c9b264c39c1adea3fdb90d677f
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.chaleira_2
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.fazer_cha
+    data: {}
+  mode: single
+- id: '1727321933789'
+  alias: 'Automação: desliga ventilador depois de 2h'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.vent_grande
+    - switch.vent_medio
+    - switch.vent_pequeno
+    to: 'on'
+    for:
+      hours: 2
+      minutes: 0
+      seconds: 0
+  conditions: []
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - switch.vent_grande
+      - switch.vent_medio
+      - switch.vent_pequeno
+  mode: single
+- id: '1727800274016'
+  alias: 'Automação: CPU Temp acima de 50'
+  description: Avisa quando a CPU está quente por muito tempo
+  triggers:
+  - entity_id:
+    - sensor.system_monitor_temperatura_do_processador
+    for:
+      hours: 0
+      minutes: 5
+      seconds: 0
+    above: 50
+    trigger: numeric_state
+  conditions: []
+  actions:
+  - action: notify.doug
+    metadata: {}
+    data:
+      title: ⚠️ Atenção!
+      message: "\U0001F321️ Servidor acima de 50ºC [{{states('sensor.time')}}]"
+    enabled: false
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.ventoinha
+    enabled: true
+  mode: single
+- id: '1727860860402'
+  alias: 'Automação: Desativar pressurizador quando não tem agua'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.pressurizador_2
+    from:
+    to:
+    - 'on'
+  conditions:
+  - condition: state
+    entity_id: input_boolean.sem_agua
+    state: 'on'
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - switch.aquecedor
+      - switch.lava_louca
+      - switch.lava_roupas_2
+      - switch.pressurizador_2
+  mode: single
+- id: '1732493844303'
+  alias: 'Automação: Geladeira Sempre Ligada'
+  description: Mantem a geladeira sempre ligada, em caso de falta de energia
+  triggers:
+  - type: turned_off
+    device_id: d60065e5354a0e22c8fd7241f7aee69b
+    entity_id: 586e45cba3a8c358e989cd277e5ba26e
     domain: switch
+    trigger: device
+  conditions: []
+  actions:
+  - type: turn_on
+    device_id: d60065e5354a0e22c8fd7241f7aee69b
+    entity_id: 586e45cba3a8c358e989cd277e5ba26e
+    domain: switch
+  mode: single
+- id: '1734989040131'
+  alias: 'Automação: Google volume manhã'
+  description: Aumenta volume do Google home pela manhã
+  triggers:
+  - trigger: time
+    at: 06:50:00
+  condition: []
+  action:
+  - action: media_player.volume_set
+    metadata: {}
+    data:
+      volume_level: 0.65
+    target:
+      entity_id: media_player.nestcasa
+  mode: single
+- id: '1739279952127'
+  alias: 'Automação: Liga umidificador '
+  description: ''
+  triggers:
+  - type: humidity
+    device_id: 51e11530962bb55893842e235025d08b
+    entity_id: 21fdc4616499d6894067c1bc5fb483f2
+    domain: sensor
+    trigger: device
+    above: 50
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 5
+  conditions:
+  - condition: device
+    type: is_off
+    device_id: 51e11530962bb55893842e235025d08b
+    entity_id: ca78ce714ee3e0e82b863d15a2c5e27d
+    domain: switch
+    for:
+      hours: 0
+      minutes: 1
+      seconds: 0
+  actions:
+  - type: turn_on
+    device_id: 51e11530962bb55893842e235025d08b
+    entity_id: ca78ce714ee3e0e82b863d15a2c5e27d
+    domain: switch
+  mode: single
+- id: '1740019451739'
+  alias: 'Automação: Liga repelentes '
+  description: Desliga o repelente de manhã para economizar energia e combustivel
+    de repelente
+  triggers:
+  - at: '21:00:00'
+    trigger: time
+  conditions:
+  - condition: numeric_state
+    entity_id: sensor.clima_quarto_casal_temperatura
+    above: 22
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - switch.repelente_casal
+      - switch.repelente_icaro
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      message: Repelentes ligados!
+      title: Muitos mosquitos?
+  mode: single
+- id: '1741180791868'
+  alias: 'Automação: Informa se o Ático ainda está ligado'
+  description: ''
+  triggers:
+  - entity_id:
+    - light.luzes_do_atico
+    to: 'on'
+    trigger: state
+    for:
+      hours: 1
+      minutes: 0
+      seconds: 0
+  conditions:
+  - condition: sun
+    before: sunrise
+    after: sunset
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    data:
+      data:
+        actions:
+        - action: TURN_OFF
+          title: Desligar Ático
+      message: Ático ainda está aceso
+  - wait_for_trigger:
+    - event_type: mobile_app_notification_action
+      event_data:
+        action: TURN_OFF
+      trigger: event
+      context: {}
+    timeout:
+      hours: 1
+      minutes: 0
+      seconds: 0
+      milliseconds: 0
+    continue_on_timeout: false
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: light.luzes_do_atico
+  mode: single
+- id: '1741864393929'
+  alias: 'Automação: Liga Note'
+  description: ''
+  triggers:
+  - trigger: time_pattern
+    hours: '8'
+    minutes: '0'
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.workday
+    state: 'on'
+  - condition: device
+    type: is_off
+    device_id: b3a686b75dfb0575ce78eb63f7a082a2
+    entity_id: 002546f2d60535a521daaa487c8e0aad
+    domain: switch
+    enabled: true
+  - condition: state
+    entity_id: calendar.brasil_pr
+    state: 'off'
+  - condition: switch.is_off
+    target:
+      entity_id: input_boolean.viajando
+    options:
+      behavior: any
+      for: 00:00:00
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.icaro_pc_icaro
+    enabled: false
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.note
+    enabled: true
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      message: Note ligado. Bora trabalhar!
+      title: Bom dia!
+    enabled: true
+  mode: single
+- id: '1742400804657'
+  alias: "Log: Alguém está tomando banho \U0001F6BF"
+  description: ''
+  triggers:
+  - trigger: numeric_state
+    entity_id:
+    - sensor.aquecedor_potencia
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 30
+    above: 10
+  conditions: []
+  actions:
+  - action: input_boolean.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: input_boolean.banho
+  - action: counter.increment
+    metadata: {}
+    data: {}
+    target:
+      entity_id: counter.banho
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      title: Aquecedor
+      message: "\U0001F6BF Alguém está tomando banho ({{ now().strftime('%H:%M:%S')
+        }}) "
+  - wait_for_trigger:
+    - trigger: numeric_state
+      entity_id:
+      - sensor.aquecedor_potencia
+      for:
+        hours: 0
+        minutes: 0
+        seconds: 15
+      below: 10
+  - action: input_boolean.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: input_boolean.banho
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      title: Tempo de banho
+      message: "\U0001F570️ O último banho demorou {% set duration = (now() - states.counter.banho.last_changed)
+        %}{% set total_seconds = duration.total_seconds() %}{% set total_minutes =
+        (total_seconds / 60) | round(0) %}{{ total_minutes+1}} minutos"
+  - wait_for_trigger:
+    - trigger: state
+      entity_id:
+      - light.banheiro
+      to: 'off'
+      for:
+        hours: 0
+        minutes: 0
+        seconds: 5
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.aquecedor
+  mode: single
+- id: '1742937399380'
+  alias: 'Automação: Desliga Ventoinha do servidor '
+  description: Avisa quando a CPU está quente por muito tempo
+  triggers:
+  - entity_id:
+    - sensor.system_monitor_temperatura_do_processador
+    trigger: numeric_state
+    below: 45
+  conditions:
+  - condition: state
+    entity_id: switch.ventoinha
+    state: 'on'
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.ventoinha
+  mode: single
+- id: '1743690665386'
+  alias: 'Notifica: Campainha fora do ar'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.campainha
+    to: unavailable
+    for:
+      hours: 0
+      minutes: 3
+      seconds: 0
+  conditions:
+  - condition: state
+    entity_id: sun.sun
+    state: above_horizon
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      message: "\U0001F515 Campainha fora do AR! [{{states('sensor.time')}}]"
+      title: ⚠️ ATENÇÃO!
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+        for:
+          hours: 0
+          minutes: 1
+          seconds: 0
+    then:
+    - metadata: {}
+      data:
+        cache: true
+        media_player_entity_id: media_player.nestcasa
+        message: Campainha fora do AR!
+      target:
+        entity_id: tts.google_pt_com_br
+      action: tts.speak
+    enabled: false
+  mode: single
+- id: '1744307798573'
+  alias: 'Notificação: Fipe'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.fipe_prisma
+    - sensor.fipe_polo
+    to:
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      message: A Fipe dos carros mudou!
+      title: FIPE!
+  mode: single
+- id: '1744630096040'
+  alias: 'Notificação: Aquecedor desligado'
+  description: ''
+  triggers:
+  - entity_id:
+    - switch.aquecedor
+    to: 'off'
+    trigger: state
+    from: 'on'
+  conditions:
+  - condition: time
+    after: 07:00:00
+    before: '21:00:00'
+  actions:
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+    then:
+    - action: media_extractor.play_media
+      metadata: {}
+      target:
+        entity_id: media_player.nestcasa
+      data:
+        media_content_id: http://192.168.1.15:8123/local/audio/error-sound.mp3
+        media_content_type: MUSIC
+    - metadata: {}
+      data:
+        cache: true
+        media_player_entity_id: media_player.nestcasa
+        message: Aquecedor desligado
+      target:
+        entity_id: tts.google_pt_com_br
+      action: tts.speak
+      enabled: false
+  mode: single
+- id: '1744947401480'
+  alias: 'Luz: apaga o quintal após timer'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - timer.quintal
+    from: active
+    to: idle
+  conditions:
+  - condition: state
+    entity_id: input_boolean.visitas
+    state: 'off'
+  - condition: state
+    entity_id: light.luzes_do_quintal
+    state: 'on'
+  actions:
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: light.luzes_do_quintal
+  - action: timer.change
+    metadata: {}
+    data:
+      duration: 00:10:00
+    target:
+      entity_id: timer.quintal
+    enabled: false
+  mode: single
+- id: '1745325915504'
+  alias: 'Automação: Comedouro dos Gatos'
+  description: Para alterar as porções por horários, acessar a entidade ajudante *Porção
+    Calculada*
+  triggers:
+  - trigger: time_pattern
+    hours: '*'
+    minutes: '0'
+    seconds: '0'
+  conditions: []
+  actions:
+  - if:
+    - condition: state
+      entity_id: input_boolean.pular_alimentacao_dos_gatos
+      state: 'off'
+    then:
+    - if:
+      - condition: template
+        value_template: '{{ states(''sensor.porcao_calculada'') != ''00'' }}'
+      then:
+      - action: number.set_value
+        metadata: {}
+        data:
+          value: '{{ states(''sensor.porcao_calculada'') }}'
+        target:
+          entity_id: number.comedouro_alimentar
+      - delay:
+          hours: 0
+          minutes: 0
+          seconds: 2
+          milliseconds: 0
+      - action: notify.doug
+        metadata: {}
+        data:
+          message: "\U0001F408 Alimentando os gatos em {{ states('sensor.comedouro_ultimo_valor')
+            }} porções às {{states('sensor.time')}}"
+          title: "\U0001F63A Comedouro!"
+        enabled: false
+    else:
+    - action: input_boolean.turn_off
+      metadata: {}
+      data: {}
+      target:
+        entity_id: input_boolean.pular_alimentacao_dos_gatos
+    - action: notify.doug
+      metadata: {}
+      data:
+        message: "\U0001F6AB Pulando a alimentação dos gatos às {{states('sensor.time')}}"
+        title: "\U0001F63A Comedouro!"
+  mode: single
+- id: '1745373074551'
+  alias: 'Automação: Desliga note'
+  description: ''
+  triggers:
+  - trigger: time
+    at: '18:00:00'
+  conditions:
+  - condition: device
+    type: is_off
+    device_id: b3a686b75dfb0575ce78eb63f7a082a2
+    entity_id: 002546f2d60535a521daaa487c8e0aad
+    domain: switch
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.note
+  mode: single
+- id: '1745408470754'
+  alias: 'Report offline batteries '
+  description: ''
+  use_blueprint:
+    path: Tahutipai/report_zigbee_zwave_devices_gone_offline.yaml
+    input:
+      day: 6
+      actions:
+      - action: notify.doug
+        metadata: {}
+        data:
+          message: 'Bateria dos dispositivos: {{offline_devices}}'
+- id: '1745623056681'
+  alias: 'Alarme: alimentar os cachorros '
+  description: ''
+  triggers:
+  - trigger: time
+    at: '20:30:00'
+  conditions: []
+  actions:
+  - action: tts.speak
+    metadata: {}
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: Ícaro, está na hora de alimentar os cachorros
+    target:
+      entity_id: tts.google_pt_com_br
+  - action: notify.doug
+    metadata: {}
+    data:
+      message: "Alimentar os cachorros \U0001F415\U0001F436"
+      title: Alarme ⏰
+  mode: single
+- id: '1746200560931'
+  alias: 'Automação: ativa modo viagem'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - input_boolean.viajando
+    to:
+    from:
+  conditions: []
+  actions:
+  - if:
+    - condition: state
+      entity_id: input_boolean.viajando
+      state: 'on'
+    then:
+    - action: automation.turn_off
+      metadata: {}
+      data:
+        stop_actions: true
+      target:
+        entity_id:
+        - automation.app_cucko
+        - automation.automacao_liga_note
+        - automation.ligar_quintal_ao_apertar_a_campainha
+        - automation.liga_repelentes
+        - automation.automacao_ligar_tv_no_almoco
+    else:
+    - action: automation.turn_on
+      metadata: {}
+      target:
+        entity_id:
+        - automation.app_cucko
+        - automation.automacao_liga_note
+        - automation.ligar_quintal_ao_apertar_a_campainha
+        - automation.liga_repelentes
+        - automation.automacao_ligar_tv_no_almoco
+  mode: single
+- id: '1746704507684'
+  alias: 'Notificação: Iniciando backup'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.backup_backup_manager_state
+    to: create_backup
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      title: Backup!
+      message: Criando backup do HA!
+  mode: single
+- id: '1746750551106'
+  alias: 'Notificação: Estamos sem água?'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.sonoff_1000838e09
+    to:
+    - 'on'
+    from:
+    for:
+      hours: 0
+      minutes: 5
+      seconds: 0
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      message: O nivel da água mudou às {{ now().strftime('%H:%M:%S') }}!. Verifique!
+      title: Estamos sem água?
+  - metadata: {}
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: O nível da água baixou.
+    target:
+      entity_id: tts.google_pt_com_br
+    action: tts.speak
+  - action: input_boolean.turn_on
+    metadata: {}
+    target:
+      entity_id: input_boolean.sem_agua
+    data: {}
+  - action: switch.turn_off
+    metadata: {}
+    target:
+      entity_id: switch.pressurizador_2
+    data: {}
+  mode: single
+- id: '1747134712551'
+  alias: "Notificação: Alimentando os gatos \U0001F63A\U0001F408"
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.comedouro_alimentando
+    to: 'on'
+    from:
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      message: Alimentando os gatos em {{ states('sensor.comedouro_ultimo_valor')
+        }}     porções às {{states('sensor.time')}}
+      title: "\U0001F63A\U0001F408 Comedouro!"
+  mode: single
+- id: '1747329731764'
+  alias: 'Automação: Led avisa portão aberto'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - cover.portao
+    to: open
+  conditions: []
+  actions:
+  - action: light.turn_on
+    metadata: {}
+    data:
+      rgb_color:
+      - 255
+      - 255
+      - 0
+      brightness: 255
+    target:
+      entity_id: light.controller_rgbw_7227f0
+  - wait_template: '{{(states[''cover.portao''].state)  == ''closed''}}'
+    continue_on_timeout: true
+  - wait_for_trigger:
+    - trigger: state
+      entity_id:
+      - cover.portao
+      to: closed
+    enabled: false
+  - action: light.turn_on
+    metadata: {}
+    data:
+      brightness: 38
+      white: true
+    target:
+      entity_id: light.controller_rgbw_7227f0
+  - delay:
+      hours: 0
+      minutes: 0
+      seconds: 3
+      milliseconds: 0
+  - action: light.turn_off
+    metadata: {}
+    target:
+      entity_id: light.controller_rgbw_7227f0
+    data: {}
+  mode: single
+- id: '1747393212736'
+  alias: 'Automação: Fazendo chá pela manhã'
+  description: Identifica quando está sendo feito chá e aguarda para desligar
+  triggers:
+  - trigger: numeric_state
+    entity_id:
+    - sensor.cafeteira_energia
+    for:
+      hours: 0
+      minutes: 2
+      seconds: 0
+    above: 10
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      title: "\U0001F375 Cafeteira"
+      message: Fazendo chá
+      data:
+        actions:
+        - action: TURN_OFF
+          title: Desligar Cafeteira
+  - parallel:
+    - wait_for_trigger:
+      - event_type: mobile_app_notification_action
+        event_data:
+          action: TURN_OFF
+        trigger: event
+        context: {}
+      timeout:
+        hours: 0
+        minutes: 10
+        seconds: 0
+        milliseconds: 0
+      continue_on_timeout: true
+    - wait_template: '{{ (states(''sensor.cafeteira_energia'') | float(0)) < 100 }}'
+      continue_on_timeout: true
+      timeout: 00:10:00
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.cafeteira
+  mode: single
+- id: '1748308571430'
+  alias: 'Automação: Led Icaro apaga luz'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.tomada_icaro
+    to:
+    - 'on'
+  conditions:
+  - condition: time
+    after: '21:00:00'
+    before: 05:00:00
+  actions:
+  - delay:
+      hours: 0
+      minutes: 0
+      seconds: 2
+      milliseconds: 0
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: light.icaro
+  mode: single
+- id: '1749396552549'
+  alias: 'Botão: Liga Aquecedor'
+  description: ''
+  triggers:
+  - event_type: sonoff.remote
+    event_data:
+      name: BtAquecedor
+    trigger: event
+  conditions: []
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.aquecedor
+  - delay:
+      hours: 0
+      minutes: 0
+      seconds: 1
+      milliseconds: 0
+  - if:
+    - condition: state
+      entity_id: switch.aquecedor
+      state: 'on'
+    then:
+    - action: media_extractor.play_media
+      metadata: {}
+      target:
+        entity_id: media_player.nestcasa
+      data:
+        media_content_id: http://192.168.1.15:8123/local/audio/robot4.mp3
+        media_content_type: MUSIC
+    else:
+    - action: media_extractor.play_media
+      metadata: {}
+      target:
+        entity_id: media_player.nestcasa
+      data:
+        media_content_id: http://192.168.1.15:8123/local/audio/erro.mp3
+        media_content_type: MUSIC
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+    - condition: time
+      after: 07:00:00
+      before: '21:00:00'
+      weekday:
+      - mon
+      - tue
+      - wed
+      - thu
+      - sun
+    then:
+    - metadata: {}
+      data:
+        cache: true
+        media_player_entity_id: media_player.nestcasa
+        message: Aquecedor ligado!
+      target:
+        entity_id: tts.google_pt_com_br
+      action: tts.speak
+    enabled: false
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+      - condition: state
+        entity_id: media_player.lg_webos_smart_tv
+        state: playing
+      - condition: state
+        entity_id: media_player.tv_samsung
+        state: 'on'
+    - condition: time
+      after: 07:00:00
+      before: '21:00:00'
+      weekday:
+      - mon
+      - tue
+      - wed
+      - thu
+      - sun
+    then:
+    - action: script.banho
+      metadata: {}
+      data: {}
+    enabled: false
+  mode: single
+- id: '1749690134531'
+  alias: 'Automação: Reinicialização Programada as 3h'
+  description: Reinicia o Home Assistant às 3h quando programado e confirma após o
+    sistema subir
+  triggers:
+  - trigger: time
+    at: 03:00:00
+    id: reiniciar
+  - trigger: homeassistant
+    event: start
+    id: sistema_subiu
+  conditions:
+  - condition: state
+    entity_id: input_boolean.reinicializacao_programada
+    state: 'on'
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: reiniciar
+      sequence:
+      - action: homeassistant.restart
+    - conditions:
+      - condition: trigger
+        id: sistema_subiu
+      sequence:
+      - delay:
+          seconds: 45
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.reinicializacao_programada
+      - action: notify.send_message
+        target:
+          entity_id: notify.doug
+        data:
+          title: Reinicialização Programada!
+          message: O Home Assistant foi reiniciado às {{ now().strftime('%H:%M') }}
+            conforme programado.
+        continue_on_error: true
+  mode: single
+- id: '1749835440989'
+  alias: 'Automação: Alimentar Gatos Manual'
+  description: ''
+  triggers:
+  - trigger: event
+    event_type: ''
+  conditions: []
+  actions:
+  - action: number.set_value
+    metadata: {}
+    data:
+      value: '{{ (states(''input_number.porcoes'') | float(0)) + (states(''input_number.granulacao'')
+        | float(0)) }}'
+    target:
+      entity_id: number.comedouro_alimentar
+  mode: single
+- id: '1752062319712'
+  alias: 'Automação: Mantem campainha desligada'
+  description: As vezes a campainha fica ligada por algum motivo, mas ela precisa
+    ficar desligada para funcionar outras automações
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.campainha
+    to: 'on'
+    from:
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 10
+  conditions: []
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.campainha
+  mode: single
+- id: '1753924364414'
+  alias: 'Automação: Desliga led Ícaro'
+  description: Desliga depois de 30 min
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.tomada_icaro
+    to:
+    - 'on'
+    for:
+      hours: 0
+      minutes: 30
+      seconds: 0
+  conditions:
+  - condition: sun
+    before: sunrise
+    after: sunset
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - switch.tomadaicaroold_interruptor_1
+  mode: single
+- id: '1755569168731'
+  alias: 'Botão: Liga Lava Louças'
+  description: ''
+  triggers:
+  - event_type: sonoff.remote
+    event_data:
+      name: LavaLouças
+    trigger: event
+  conditions: []
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.lava_louca
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+    - condition: time
+      after: 07:00:00
+      before: '21:00:00'
+      weekday:
+      - mon
+      - tue
+      - wed
+      - thu
+      - sun
+    then:
+    - metadata: {}
+      data:
+        cache: true
+        media_player_entity_id: media_player.nestcasa
+        message: Lava Louças ligado!
+      target:
+        entity_id: tts.google_pt_com_br
+      action: tts.speak
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+      - condition: state
+        entity_id: media_player.lg_webos_smart_tv
+        state: playing
+      - condition: state
+        entity_id: media_player.tv_samsung
+        state: 'on'
+    - condition: time
+      after: 07:00:00
+      before: '21:00:00'
+      weekday:
+      - mon
+      - tue
+      - wed
+      - thu
+      - sun
+    then:
+    - action: script.banho
+      metadata: {}
+      data: {}
+    enabled: false
+  mode: single
+- id: '1760019624191'
+  alias: 'Atualização: Ubuntu'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.ubuntu_updates_security
+    to:
+    enabled: false
+  - trigger: numeric_state
+    entity_id:
+    - sensor.ubuntu_updates_security
+    for:
+      hours: 0
+      minutes: 1
+      seconds: 0
+    above: 0
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      title: "\U0001F6A8 Atualizações do Ubuntu Disponíveis!"
+      message: O Host Ubuntu possui {{ states('sensor.ubuntu_updates_system') }} atualizações
+        de sistema             e {{ states('sensor.ubuntu_updates_security') }} atualizações
+        de segurança pendentes.
+  mode: single
+- id: '1763481184310'
+  alias: 'Automação: whats no nest'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.doug_last_notification
+    to:
+  conditions:
+  - condition: template
+    value_template: '{{ ''juliana'' in state_attr(''sensor.doug_last_notification'',
+      ''android.title'')|lower}}'
+  - condition: template
+    value_template: '{{ ''urgente'' in state_attr(''sensor.doug_last_notification'',
+      ''android.text'')|lower}}'
+  actions:
+  - action: tts.speak
+    metadata: {}
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: '{% set package = state_attr(''sensor.doug_last_notification'', ''package'')
+        %} {% set title = state_attr(''sensor.doug_last_notification'', ''android.title'')
+        %} {% set text = state_attr(''sensor.doug_last_notification'', ''android.text'')
+        %} {% if package == ''com.whatsapp'' %}{{ text }} {% endif %}'
+    target:
+      entity_id: tts.google_pt_com_br
+  - delay:
+      hours: 0
+      minutes: 0
+      seconds: 5
+      milliseconds: 0
+  mode: queued
+  max: 10
+- id: '1763492302813'
+  alias: 'Automação: Acende apaga luz do quarto por whats'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.doug_last_notification
+    to:
+  conditions:
+  - condition: template
+    value_template: '{{ ''juliana'' in state_attr(''sensor.doug_last_notification'',
+      ''android.title'')|lower}}'
+  actions:
+  - action: tts.speak
+    metadata: {}
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: '{% set package = state_attr(''sensor.doug_last_notification'', ''package'')
+        %} {% set title = state_attr(''sensor.doug_last_notification'', ''android.title'')
+        %} {% set text = state_attr(''sensor.doug_last_notification'', ''android.text'')
+        %} {% if package == ''com.whatsapp'' %}{{ text }} {% endif %}'
+    target:
+      entity_id: tts.google_pt_com_br
+    enabled: false
+  - if:
+    - alias: Acender a luz do quarto
+      condition: template
+      value_template: '{{ ''acender a luz do quarto'' in state_attr(''sensor.doug_last_notification'',
+        ''android.text'')|lower}}'
+    then:
+    - action: light.turn_on
+      metadata: {}
+      data: {}
+      target:
+        entity_id: light.casal
+  - if:
+    - alias: Apagar a luz do quarto
+      condition: template
+      value_template: '{{ ''apagar a luz do quarto'' in state_attr(''sensor.doug_last_notification'',
+        ''android.text'')|lower}}'
+    then:
+    - type: turn_off
+      device_id: a7d042e72876244be6c72011e60cfa7b
+      entity_id: bc6a1df8f58462e959cc135787a6aa46
+      domain: light
+  - delay:
+      hours: 0
+      minutes: 0
+      seconds: 3
+      milliseconds: 0
+  mode: queued
+  max: 10
+- id: '1763494348194'
+  alias: 'Automação: pelando'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.doug_last_notification
+    to:
+  conditions:
+  - condition: template
+    value_template: '{{ ''pelando'' in state_attr(''sensor.doug_last_notification'',
+      ''android.package'')|lower}}'
+  actions:
+  - action: tts.speak
+    metadata: {}
+    data:
+      cache: false
+      media_player_entity_id: media_player.nestcasa
+      message: '{% set text = state_attr(''sensor.doug_last_notification'', ''android.text'')
+        %}{{ text }}'
+    target:
+      entity_id: tts.google_pt_com_br
+    enabled: false
+  - delay:
+      hours: 0
+      minutes: 0
+      seconds: 5
+      milliseconds: 0
+  mode: queued
+  max: 10
+- id: '1763891227313'
+  alias: 'Notifica: Disjuntor da sala desligado'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.disjuntor_sala
+    to: 'off'
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 30
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    data:
+      data:
+        actions:
+        - action: TURN_ON
+          title: Ligar Sala
+      message: 'Sala está offline '
+  - wait_for_trigger:
+    - event_type: mobile_app_notification_action
+      event_data:
+        action: TURN_ON
+      trigger: event
+      context: {}
+    timeout:
+      hours: 1
+      minutes: 0
+      seconds: 0
+      milliseconds: 0
+    continue_on_timeout: false
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: switch.disjuntor_sala
+  mode: single
+- id: '1764071024148'
+  alias: 'Automação: Telegram'
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.doug_last_notification
+    to:
+  conditions:
+  - alias: Se telegram
+    condition: template
+    value_template: '{{ ''telegram'' in state_attr(''sensor.doug_last_notification'',
+      ''package'')|lower}}'
+  - condition: template
+    value_template: '{{ ''cupom'' in state_attr(''sensor.doug_last_notification'',
+      ''android.text'')|lower}}'
+    enabled: true
+  actions:
+  - action: tts.speak
+    metadata: {}
+    data:
+      cache: false
+      media_player_entity_id: media_player.nestcasa
+      message: '{% set text = state_attr(''sensor.doug_last_notification'', ''android.text'')
+        %}{{ text }}'
+    target:
+      entity_id: tts.google_pt_com_br
+    enabled: false
+  - delay:
+      hours: 0
+      minutes: 0
+      seconds: 5
+      milliseconds: 0
+  mode: queued
+  max: 10
+- id: '1765915714140'
+  alias: 'Automação: Liga Pinheirinho'
+  description: Liga no pôr do sol (nov a 6/jan, se não estiver viajando) e desliga
+    às 23h (dom-qui), 00h (noites de sex/sáb) ou 02h (25/12 e 01/01)
+  triggers:
+  - trigger: sun
+    event: sunset
+    offset: 0
+    id: ligar
+  - trigger: time
+    at: '23:00:00'
+    id: desligar_23h
+  - trigger: time
+    at: 00:00:00
+    id: desligar_00h
+  - trigger: time
+    at: 02:00:00
+    id: desligar_02h
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: ligar
+      - condition: state
+        entity_id: input_boolean.viajando
+        state: 'off'
+      - condition: template
+        value_template: '{{ now().month in [11, 12] or (now().month == 1 and now().day
+          <= 6) }}'
+      sequence:
+      - type: turn_on
+        device_id: 2eac4cfbe81cb17234747b2c493ecd22
+        entity_id: 0d4e210cb48ef7bb17f6c9eadbc2218f
+        domain: switch
+    - conditions:
+      - condition: trigger
+        id: desligar_23h
+      - condition: time
+        weekday:
+        - sun
+        - mon
+        - tue
+        - wed
+        - thu
+      - condition: template
+        value_template: '{{ (now().month in [11, 12] or (now().month == 1 and now().day
+          <= 6)) and not (now().month == 12 and now().day in [24, 31]) }}'
+      sequence:
+      - type: turn_off
+        device_id: 2eac4cfbe81cb17234747b2c493ecd22
+        entity_id: 0d4e210cb48ef7bb17f6c9eadbc2218f
+        domain: switch
+    - conditions:
+      - condition: trigger
+        id: desligar_00h
+      - condition: time
+        weekday:
+        - sat
+        - sun
+      - condition: template
+        value_template: '{{ (now().month in [11, 12] or (now().month == 1 and now().day
+          <= 7)) and not ((now().month == 12 and now().day == 25) or (now().month
+          == 1 and now().day == 1)) }}'
+      sequence:
+      - type: turn_off
+        device_id: 2eac4cfbe81cb17234747b2c493ecd22
+        entity_id: 0d4e210cb48ef7bb17f6c9eadbc2218f
+        domain: switch
+    - conditions:
+      - condition: trigger
+        id: desligar_02h
+      - condition: template
+        value_template: '{{ (now().month == 12 and now().day == 25) or (now().month
+          == 1 and now().day == 1) }}'
+      sequence:
+      - type: turn_off
+        device_id: 2eac4cfbe81cb17234747b2c493ecd22
+        entity_id: 0d4e210cb48ef7bb17f6c9eadbc2218f
+        domain: switch
+  mode: single
+- id: '1767785942343'
+  alias: 'Atualização: Tailscale'
+  description: Envia notificação que existe nova versão para o Tailscale
+  triggers:
+  - entity_id:
+    - binary_sensor.big_bear_tailscale_cliente
+    to:
+    - 'on'
+    trigger: state
+    from:
+    - 'off'
+  conditions: []
+  actions:
+  - metadata: {}
+    data:
+      data:
+        clickAction: http://192.168.1.15/
+        push:
+          badge: 1
+      message: Aviso! Atualização do Tailscale disponível às {{states('sensor.time')}}
+      title: UPDATE
+    action: notify.doug
+  mode: single
+- id: '1767786562560'
+  alias: 'Atualização: HACS'
+  description: Envia notificação que existe nova versão para o HACS
+  triggers:
+  - entity_id:
+    - update.hacs_update
+    to:
+    - 'on'
+    trigger: state
+    from:
+    - 'off'
+  conditions: []
+  actions:
+  - metadata: {}
+    data:
+      data:
+        clickAction: http://192.168.1.15:8123/hacs/dashboard
+        push:
+          badge: 1
+      message: Aviso! Atualização do HACS disponível às {{states('sensor.time')}}
+      title: UPDATE
+    action: notify.doug
+  mode: single
+- id: '1768096324695'
+  alias: 'Notifica: Luz da caixa d''água '
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - light.caixa_dagua
+    to:
+    - 'on'
+    for:
+      hours: 1
+      minutes: 0
+      seconds: 0
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      message: Luz da caixa d'água ligada há mais de 1 hora
+  mode: single
+- id: '1771445924845'
+  alias: Alerta Chuva - Dia + Log
+  description: Notifica início e fim da chuva, com registro de duração
+  triggers:
+  - entity_id:
+    - binary_sensor.chuva
+    from:
+    - 'off'
+    to:
+    - 'on'
+    id: comecou
+    trigger: state
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 2
+  - entity_id:
+    - binary_sensor.chuva
+    from:
+    - 'on'
+    to:
+    - 'off'
+    id: terminou
+    trigger: state
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 2
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: comecou
+      sequence:
+      - target:
+          entity_id: input_datetime.inicio_chuva
+        data:
+          timestamp: '{{ now().timestamp() }}'
+        action: input_datetime.set_datetime
+      - action: light.turn_on
+        metadata: {}
+        target:
+          entity_id: light.controller_rgbw_7227f0
+        data:
+          rgb_color:
+          - 0
+          - 200
+          - 255
+      - data:
+          title: "\U0001F327 Chuva"
+          message: Começou a chover às {{ now().strftime('%H:%M:%S') }}
+        action: notify.all_devices
+      - alias: Anuncia no nest
+        if:
+        - condition: not
+          conditions:
+          - condition: state
+            entity_id: media_player.nestcasa
+            state: playing
+        - condition: time
+          after: 07:00:00
+          before: '23:00:00'
+          weekday:
+          - mon
+          - tue
+          - wed
+          - thu
+          - sun
+          - fri
+          - sat
+        then:
+        - metadata: {}
+          data:
+            cache: true
+            media_player_entity_id: media_player.nestcasa
+            message: Atenção, começou a chover!
+          target:
+            entity_id: tts.google_pt_com_br
+          action: tts.speak
+      - delay:
+          hours: 0
+          minutes: 0
+          seconds: 5
+          milliseconds: 0
+      - action: light.turn_off
+        metadata: {}
+        target:
+          entity_id: light.controller_rgbw_7227f0
+        data: {}
+    - conditions:
+      - condition: trigger
+        id: terminou
+      sequence:
+      - variables:
+          inicio: '{{ as_timestamp(states(''input_datetime.inicio_chuva'')) }}'
+          fim: '{{ now().timestamp() }}'
+          duracao_min: '{{ ((fim - inicio) / 60) | round(1) }}'
+      - data:
+          title: ☀ Chuva
+          message: 'A chuva parou às {{ now().strftime(''%H:%M:%S'') }}. Duração:
+            {{ duracao_min }} minutos.
+
+            '
+        action: notify.all_devices
+      - alias: Anuncia no nest
+        if:
+        - condition: not
+          conditions:
+          - condition: state
+            entity_id: media_player.nestcasa
+            state: playing
+        - condition: time
+          after: 07:00:00
+          before: '23:00:00'
+          weekday:
+          - mon
+          - tue
+          - wed
+          - thu
+          - sun
+          - fri
+          - sat
+        then:
+        - metadata: {}
+          data:
+            cache: true
+            media_player_entity_id: media_player.nestcasa
+            message: A chuva parou e durou aproximadamente {{ duracao_min }} minutos.
+          target:
+            entity_id: tts.google_pt_com_br
+          action: tts.speak
+      - data:
+          name: Histórico de Chuva
+          message: 'Chuva durou {{ duracao_min }} minutos.
+
+            '
+          entity_id: binary_sensor.chuva
+        action: logbook.log
+  mode: single
+- id: '1771628831550'
+  alias: 'Alerta: geração solar baixa'
+  description: Alerta quando o sistema solar estiver gerando pouco durante horário
+    útil
+  triggers:
+  - entity_id: sensor.fsp_ne_52621816_current_active_power
+    below: 300
+    for:
+      minutes: 15
+    trigger: numeric_state
+  conditions:
+  - condition: time
+    after: 09:00:00
+    before: '16:00:00'
+  actions:
+  - data:
+      title: ⚠️ Geração Solar Baixa
+      message: 'O sistema solar está gerando menos de 300W há mais de 15 minutos entre
+        9h e 16h. Verifique o inversor.
+
+        '
+    action: notify.doug
+  mode: single
+- id: '1771629424030'
+  alias: 'Alerta: falha inversor Huawei'
+  description: Notifica se o inversor sair do modo normal
+  triggers:
+  - entity_id: sensor.fsp_ne_52621816_status
+    trigger: state
+  conditions:
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: sensor.fsp_ne_52621816_status
+      state: Grid connected
+    - condition: state
+      entity_id: sensor.fsp_ne_52621816_status
+      state: Running
+    - condition: state
+      entity_id: sensor.fsp_ne_52621816_status
+      state: 'Standby : sunlight detection'
+    - condition: state
+      entity_id: sensor.fsp_ne_52621816_status
+      state: 'Standby : no sunlight'
+  actions:
+  - data:
+      title: "\U0001F6A8 Falha no Inversor Solar"
+      message: 'O status do inversor mudou para: {{ states(''sensor.fsp_ne_52621816_status'')
+        }}
+
+        '
+    action: notify.doug
+  mode: single
+- id: '1771685405365'
+  alias: 'Alerta: porta ou janela aberta '
+  description: ''
+  triggers:
+  - type: opened
+    device_id: 47bb492cb722ed0c6d51a51f2aff9a66
+    entity_id: d74cb1f308f1af1e5b0e7ddd60d589a3
+    domain: binary_sensor
+    trigger: device
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 5
+  - type: opened
+    device_id: b169b2b0fa175aa9542e9e4e769ce522
+    entity_id: 8c3cdf1ddd35da6b6ea94ea7f51d6ff9
+    domain: binary_sensor
+    trigger: device
+  - type: opened
+    device_id: d0e107264bd9621ecc0e0a0faeff5824
+    entity_id: 95453813d163e2b86085c6162ddc6b71
+    domain: binary_sensor
+    trigger: device
+  - type: opened
+    device_id: 0cb21fbb15aad4e9bb4033b931beaf51
+    entity_id: 014a771c123cb105ffe92a620d2312ff
+    domain: binary_sensor
+    trigger: device
+  - type: opened
+    device_id: 5fc7f2510dbbb8d1338531e292c3dd62
+    entity_id: 6f31750387feae58582ce1eafc36925b
+    domain: binary_sensor
+    trigger: device
+  conditions: []
+  actions:
+  - alias: Anuncia no nest
+    if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: media_player.nestcasa
+        state: playing
+    - condition: time
+      after: 07:00:00
+      before: '23:00:00'
+      weekday:
+      - mon
+      - tue
+      - wed
+      - thu
+      - sun
+      - fri
+      - sat
+    then:
+    - data_template:
+        media_content_id: http://192.168.1.15:8123/local/audio/robot10.mp3
+        media_content_type: audio
+      entity_id: media_player.nestcasa
+      action: media_extractor.play_media
+  mode: single
+- id: '1774780151802'
+  alias: 'Automação: água voltou '
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.sonoff_1000838e09
+    to:
+    - 'off'
+    from:
+    - 'on'
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 30
+  conditions: []
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    metadata: {}
+    data:
+      message: O nivel da água subiu às {{ now().strftime('%H:%M:%S') }}!. Verifique!
+      title: Estamos sem água?
+  - metadata: {}
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: O nível da água subiu. Parece que voltou a água.
+    target:
+      entity_id: tts.google_pt_com_br
+    action: tts.speak
+  - action: input_boolean.turn_off
+    metadata: {}
+    target:
+      entity_id: input_boolean.sem_agua
+    data: {}
+  - action: switch.turn_on
+    metadata: {}
+    target:
+      entity_id: switch.pressurizador_2
+    data: {}
+  mode: single
+- id: '1776165997171'
+  alias: 'Automação: Boa Geração > 2kw'
+  description: ''
+  triggers:
+  - trigger: power.crossed_threshold
+    target:
+      entity_id: sensor.fsp_ne_52621816_current_active_power
+    options:
+      threshold:
+        type: above
+        value:
+          active_choice: number
+          number: 2
+          unit_of_measurement: kW
+  conditions: []
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    target:
+      entity_id: switch.lava_louca
+    data: {}
+  - action: notify.doug
+    metadata: {}
+    data:
+      message: 'Automação: Boa Geração > 2kw'
+  mode: single
+- id: '1777670769515'
+  alias: 'Automação: Luz da garagem apaga quintal'
+  description: ''
+  triggers:
+  - trigger: light.turned_off
+    target:
+      entity_id: light.garagem
+    options: {}
+  conditions: []
+  actions:
+  - action: light.turn_off
+    metadata: {}
+    target:
+      entity_id: light.luzes_do_quintal
+    data: {}
+  mode: single
+- id: '1783468161596'
+  alias: Apagar Luz às 21:30 (Domingo a Quinta)
+  description: Apaga a luz automaticamente nos dias de semana especificados
+  triggers:
+  - at: '21:30:00'
+    trigger: time
+  conditions:
+  - condition: time
+    weekday:
+    - sun
+    - mon
+    - tue
+    - wed
+    - thu
+  actions:
+  - target:
+      entity_id: light.icaro
+    action: light.turn_off
+  mode: single
+- id: '1783498332321'
+  alias: Ligar Ar Condicionado às 06:55 (Seg-Sex se < 20°C)
+  description: Liga o ar no modo heat a 30°C apenas se temperatura < 20°C
+  triggers:
+  - at: 06:55:00
+    trigger: time
+  conditions:
+  - condition: time
+    weekday:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+  - condition: numeric_state
+    entity_id: sensor.clima_quarto_casal_temperatura
+    below: 19
+  actions:
+  - action: climate.set_temperature
+    target:
+      entity_id:
+      - climate.ar_condicionado
+    data:
+      temperature: 32
+      hvac_mode: heat
+  mode: single
+- id: '1783948426322'
+  alias: 'Calendario: Lembrete de Evento - 15 min antes'
+  description: Avisa no Google Nest e no celular 15 min antes do evento começar
+  triggers:
+  - entity_id: calendar.eventos
+    event: start
+    offset: -00:15:00
+    trigger: calendar
+  actions:
+  - action: tts.speak
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: Atenção! O evento "{{ trigger.calendar_event.summary }}" começa em
+        15 minutos.
+    target:
+      entity_id: tts.google_pt_com_br
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    data:
+      title: "\U0001F4C5 Lembrete de Agenda"
+      message: O evento "{{ trigger.calendar_event.summary }}" começa em 15 minutos.
+  mode: single
+- id: '1783951576507'
+  alias: 'Calendario: Lembrete HOME'
+  description: Avisa no Google Nest e no celular 15 min antes do evento começar
+  triggers:
+  - entity_id: calendar.home
+    event: start
+    offset: -0:15:0
+    trigger: calendar
+  conditions: []
+  actions:
+  - action: tts.speak
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: Atenção! O evento "{{ trigger.calendar_event.summary }}" começa em
+        15 minutos.
+    target:
+      entity_id: tts.google_pt_com_br
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    data:
+      title: "\U0001F4C5 Lembrete de Agenda"
+      message: O evento "{{ trigger.calendar_event.summary }}" começa em 15 minutos.
+  mode: single
+- id: '1784116649212'
+  alias: 'Calendario: Lembrete de Pets'
+  description: Avisa no Google Nest e no celular 15 min antes do evento começar
+  triggers:
+  - entity_id: calendar.pets
+    event: start
+    offset: -0:15:0
+    trigger: calendar
+  conditions: []
+  actions:
+  - action: tts.speak
+    data:
+      cache: true
+      media_player_entity_id: media_player.nestcasa
+      message: Atenção! Lembrete "{{ trigger.calendar_event.summary }}" começa em
+        15 minutos.
+    target:
+      entity_id: tts.google_pt_com_br
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    data:
+      title: "\U0001F4C5 Lembrete de Agenda"
+      message: O lembrete "{{ trigger.calendar_event.summary }}" começa em 15 minutos.
+  mode: single
+- id: '1784830264932'
+  alias: 'Aviso: Luzes do quintal acesas de dia'
+  description: ''
+  triggers:
+  - entity_id:
+    - light.luzes_do_quintal
+    to:
+    - 'on'
+    trigger: state
+    for:
+      hours: 0
+      minutes: 5
+      seconds: 0
+  conditions:
+  - condition: sun
+    before: sunset
+    after: sunrise
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    data:
+      data:
+        actions:
+        - action: TURN_OFF
+          title: Desligar Quintal
+      message: Ático ainda está aceso
+  - wait_for_trigger:
+    - event_type: mobile_app_notification_action
+      event_data:
+        action: TURN_OFF
+      trigger: event
+      context: {}
+    timeout:
+      hours: 1
+      minutes: 0
+      seconds: 0
+      milliseconds: 0
+    continue_on_timeout: false
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id: light.luzes_do_quintal
+  mode: single
+- id: '1795032246634'
+  alias: AP Itapoá - Controle de Ocupação
+  triggers:
+  - entity_id:
+    - binary_sensor.ap_mov_solteiro
+    - binary_sensor.ap_mov_casal
+    from: 'off'
+    to: 'on'
+    id: atividade
+    trigger: state
+  - entity_id:
+    - light.ap_cozinha
+    - light.ap_estar
+    - light.ap_banheiro
+    - light.ap_casal
+    - light.ap_solteiro
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+    id: atividade
+    trigger: state
+  - entity_id: binary_sensor.ap_porta_sala
+    from: 'on'
+    to: 'off'
+    id: porta_fechou
+    trigger: state
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: atividade
+      sequence:
+      - target:
+          entity_id: input_boolean.ap_ocupado
+        action: input_boolean.turn_on
+    - conditions:
+      - condition: trigger
+        id: porta_fechou
+      sequence:
+      - delay:
+          minutes: 15
+      - target:
+          entity_id: input_boolean.ap_ocupado
+        action: input_boolean.turn_off
+  mode: restart
+- id: '1795091484642'
+  alias: AP Itapoá - Alerta Geladeira
+  description: Avisa se a geladeira desligar, ficar sem consumo ou ficar offline
+  triggers:
+  - trigger: state
+    entity_id: switch.ap_geladeira
+    from: 'on'
+    to: 'off'
+    for:
+      minutes: 1
+    id: desligada
+  - trigger: numeric_state
+    entity_id: sensor.smart_plug_15_energia
+    below: 5
+    for:
+      hours: 2
+    id: sem_consumo
+  - trigger: state
+    entity_id: switch.ap_geladeira
+    to: unavailable
+    for:
+      minutes: 30
+    id: offline
+  conditions: []
+  actions:
+  - action: notify.mobile_app_pocof7
+    data:
+      title: '⚠️ Alerta: Geladeira do AP'
+      message: "{% if trigger.id == 'desligada' %}\n  A tomada da geladeira (switch.ap_geladeira)
+        foi DESLIGADA!\n{% elif trigger.id == 'sem_consumo' %}\n  A geladeira está
+        há 2 horas com consumo abaixo de 5W (atual: {{ states('sensor.smart_plug_15_energia')
+        }}W).\n{% elif trigger.id == 'offline' %}\n  A tomada da geladeira está OFFLINE
+        há 30 minutos. Verifique se caiu a luz ou a internet em Itapoá.\n{% endif
+        %}"
+      data:
+        priority: high
+        ttl: 0
+  mode: single
+- id: '1796039525633'
+  alias: Desumidificador - Alertas Críticos (Tanque Cheio e Erro)
+  description: Notifica quando o reservatório encher ou houver erro de temperatura
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.desumidificador_com_compressor_tank_full
+    to: 'on'
+    for:
+      minutes: 2
+    id: tanque_cheio
+  - trigger: state
+    entity_id: binary_sensor.desumidificador_com_compressor_temperature_error
+    to: 'on'
+    id: erro_temp
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: tanque_cheio
+      sequence:
+      - action: notify.notify
+        data:
+          title: 'Desumidificador: Reservatório Cheio'
+          message: O tanque encheu e o desumidificador parou. Hora de esvaziar.
+      - repeat:
+          while:
+          - condition: state
+            entity_id: binary_sensor.desumidificador_com_compressor_tank_full
+            state: 'on'
+          sequence:
+          - if:
+            - condition: time
+              after: 08:00:00
+              before: '22:30:00'
+            - condition: not
+              conditions:
+              - condition: state
+                entity_id: media_player.nestcasa
+                state: playing
+                for:
+                  minutes: 1
+            then:
+            - action: tts.speak
+              target:
+                entity_id: tts.google_pt_com_br
+              data:
+                cache: true
+                media_player_entity_id: media_player.nestcasa
+                message: O tanque do desumidificador está cheio. Hora de esvaziar.
+              continue_on_error: true
+          - wait_for_trigger:
+            - trigger: state
+              entity_id: binary_sensor.desumidificador_com_compressor_tank_full
+              to: 'off'
+            timeout:
+              hours: 1
+            continue_on_timeout: true
+    - conditions:
+      - condition: trigger
+        id: erro_temp
+      sequence:
+      - action: notify.notify
+        data:
+          title: 'Desumidificador: Erro de Temperatura'
+          message: Falha de temperatura detectada no desumidificador. Verifique o
+            aparelho.
+  mode: parallel
+- id: '1796039574355'
+  alias: Desumidificador - Controle Automático por Umidade
+  description: Liga acima de 65% e desliga abaixo de 50% com histerese
+  triggers:
+  - trigger: numeric_state
+    entity_id: sensor.desumidificador_com_compressor_umidade
+    above: 65
+    for:
+      minutes: 10
+    id: ligar
+  - trigger: numeric_state
+    entity_id:
+    - sensor.desumidificador_com_compressor_umidade
+    below: 60
+    for:
+      minutes: 10
+    id: desligar
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.desumidificador_com_compressor_tank_full
+    state: 'off'
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: ligar
+      - condition: state
+        entity_id: humidifier.desumidificador_com_compressor
+        state: 'off'
+      sequence:
+      - action: humidifier.turn_on
+        target:
+          entity_id: humidifier.desumidificador_com_compressor
+      - action: switch.turn_on
+        target:
+          entity_id: switch.desumidificador_com_compressor_ionizador
+    - conditions:
+      - condition: trigger
+        id: desligar
+      - condition: state
+        entity_id: humidifier.desumidificador_com_compressor
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.desumidificador_com_compressor_defrost
+        state: 'off'
+      sequence:
+      - action: humidifier.turn_off
+        target:
+          entity_id: humidifier.desumidificador_com_compressor
+  mode: single
+- id: '1796039623865'
+  alias: Desumidificador - Modo Noturno (Ventilação)
+  description: Reduz velocidade do ventilador às 22h e restaura às 08h
+  triggers:
+  - trigger: time
+    at: '22:00:00'
+    id: noite
+  - trigger: time
+    at: 08:00:00
+    id: dia
+  conditions:
+  - condition: state
+    entity_id: humidifier.desumidificador_com_compressor
+    state: 'on'
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: noite
+      sequence:
+      - action: fan.set_percentage
+        target:
+          entity_id: fan.desumidificador_com_compressor
+        data:
+          percentage: 33
+    - conditions:
+      - condition: trigger
+        id: dia
+      sequence:
+      - action: fan.set_percentage
+        target:
+          entity_id: fan.desumidificador_com_compressor
+        data:
+          percentage: 100
+  mode: single
+- id: '1796040296157'
+  alias: Desumidificador - Modo Noturno (Ventilação)
+  description: Reduz velocidade do ventilador às 22h e restaura às 08h
+  triggers:
+  - trigger: time
+    at: '22:00:00'
+    id: noite
+  - trigger: time
+    at: 08:00:00
+    id: dia
+  conditions:
+  - condition: state
+    entity_id: humidifier.desumidificador_com_compressor
+    state: 'on'
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: noite
+      sequence:
+      - action: fan.set_percentage
+        target:
+          entity_id: fan.desumidificador_com_compressor
+        data:
+          percentage: 33
+    - conditions:
+      - condition: trigger
+        id: dia
+      sequence:
+      - action: fan.set_percentage
+        target:
+          entity_id: fan.desumidificador_com_compressor
+        data:
+          percentage: 100
+  mode: single
+- id: '1796060167131'
+  alias: Godofredo - Alerta de Erro ou Travamento
+  description: Notifica imediatamente quando o robô reporta erro ou falha ao voltar
+    para a base
+  triggers:
+  - trigger: state
+    entity_id: sensor.godofredo_erro
+    from: OK
+    for:
+      seconds: 30
+  conditions:
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: sensor.godofredo_erro
+      state:
+      - unavailable
+      - unknown
+  actions:
+  - action: notify.notify
+    data:
+      title: Godofredo precisa de ajuda
+      message: 'Erro detectado: {{ states(''sensor.godofredo_erro'') }}'
+  mode: single
+- id: '1796060190952'
+  alias: Godofredo - Lembrete de Remoção do Mop
+  description: Avisa 20 minutos após terminar uma limpeza com água se o mop continuar
+    instalado
+  triggers:
+  - trigger: state
+    entity_id: vacuum.godofredo
+    from:
+    - cleaning
+    - returning
+    to: docked
+    for:
+      minutes: 20
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.godofredo_mop
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: select.godofredo_modo
+      state: Aspirar
+  actions:
+  - action: notify.notify
+    data:
+      title: 'Godofredo: Retirar Mop'
+      message: A limpeza terminou há 20 minutos e o mop ainda está acoplado na base.
+  mode: restart
+- id: '1796095536959'
+  alias: Câmeras - Alerta de estabilidade
+  description: Notifica se alguma câmera ficar offline ou com Wi-Fi fraco
+  triggers:
+  - trigger: state
+    entity_id:
+    - camera.rua_sub_stream
+    - camera.garagem_sub_stream
+    - camera.sala_sub_stream
+    to: unavailable
+    for:
+      minutes: 5
+    id: offline
+  - trigger: numeric_state
+    entity_id:
+    - sensor.rua_wifi_signal
+    - sensor.garagem_wifi_signal
+    - sensor.sala_wifi_signal
+    below: 30
+    for:
+      minutes: 5
+    id: wifi_fraco
+  actions:
+  - action: notify.mobile_app_pocof7
+    data:
+      title: Alerta de Câmera
+      message: "{% if trigger.id == 'offline' %}\n  A câmera {{ trigger.to_state.name
+        }} está offline há mais de 5 minutos.\n{% else %}\n  Sinal Wi-Fi baixo em
+        {{ trigger.to_state.name }}: {{ trigger.to_state.state }}%.\n{% endif %}\n"
+  mode: parallel
+- id: '1796096055670'
+  alias: Câmera Rua - Holofote ao abrir portão à noite
+  description: Liga a luz branca da câmera Rua ao abrir o portão à noite e desliga
+    ao fechar
+  triggers:
+  - trigger: state
+    entity_id: cover.portao
+    to: open
+    id: abriu
+  - trigger: state
+    entity_id: cover.portao
+    to: closed
+    id: fechou
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: abriu
+      - condition: sun
+        after: sunset
+        before: sunrise
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.rua_white_light
+        data: {}
+    - conditions:
+      - condition: trigger
+        id: fechou
+      sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.rua_white_light
+        data: {}
+  mode: restart
+- id: '1796300365458'
+  alias: Comedouro - Plano Alimentar Diário (Plínio, Gege e Boulos)
+  description: Dispara 7 refeições alternando valores para garantir mudança no number.comedouro_manual_feed
+  triggers:
+  - trigger: time
+    at: 05:00:00
+    id: p_2
+  - trigger: time
+    at: 05:45:00
+    id: p_1
+  - trigger: time
+    at: 09:30:00
+    id: p_3
+  - trigger: time
+    at: '13:30:00'
+    id: p_2
+  - trigger: time
+    at: '17:30:00'
+    id: p_3
+  - trigger: time
+    at: '21:00:00'
+    id: p_2
+  - trigger: time
+    at: '23:30:00'
+    id: p_3
+  conditions: []
+  actions:
+  - variables:
+      porcoes: '{{ trigger.id.split(''_'')[1] | int }}'
+  - action: number.set_value
+    target:
+      entity_id: number.comedouro_manual_feed
+    data:
+      value: '{{ porcoes }}'
+  mode: single
+- id: '1796300515800'
+  alias: Comedouro - Alertas Críticos (Falta, Entupimento e Offline)
+  description: Notifica imediatamente se faltar ração, entupir ou o comedouro ficar
+    offline
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.comedouro_food_blockage
+    to: 'on'
+    id: entupido
+  - trigger: state
+    entity_id: binary_sensor.comedouro_food_shortage
+    to: 'on'
+    for:
+      minutes: 5
+    id: sem_racao
+  - trigger: state
+    entity_id: number.comedouro_manual_feed
+    to: unavailable
+    for:
+      minutes: 15
+    id: offline
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: entupido
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: 'Comedouro: Ração Entupida!'
+          message: O sensor detectou obstrução no comedouro dos gatos. Verifique na
+            lavanderia.
+    - conditions:
+      - condition: trigger
+        id: sem_racao
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: 'Comedouro: Ração Acabando'
+          message: O reservatório de ração está baixo. Hora de reabastecer.
+    - conditions:
+      - condition: trigger
+        id: offline
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: Comedouro Offline!
+          message: O comedouro está indisponível no Home Assistant há 15 minutos e
+            as próximas refeições podem falhar.
+  mode: parallel
+- id: '1796304674604'
+  alias: Comedouro - Plano Alimentar Diário
+  description: Dispara 8 a 10 refeições fracionadas conforme o tamanho do grão via
+    Tuya Local
+  triggers:
+  - trigger: time
+    at: 05:00:00
+    id: 05:00
+  - trigger: time
+    at: 05:45:00
+    id: 05:45
+  - trigger: time
+    at: 08:00:00
+    id: 08:00
+  - trigger: time
+    at: '10:00:00'
+    id: '10:00'
+  - trigger: time
+    at: '12:00:00'
+    id: '12:00'
+  - trigger: time
+    at: '14:00:00'
+    id: '14:00'
+  - trigger: time
+    at: '16:00:00'
+    id: '16:00'
+  - trigger: time
+    at: '18:00:00'
+    id: '18:00'
+  - trigger: time
+    at: '20:30:00'
+    id: '20:30'
+  - trigger: time
+    at: '23:00:00'
+    id: '23:00'
+  conditions: []
+  actions:
+  - variables:
+      hora: '{{ trigger.id if trigger is defined and trigger.id else now().strftime(''%H:%M'')
+        }}'
+      grao: '{{ states(''input_select.granulacao_racao'') }}'
+      grade:
+        Pequeno:
+          05:00: 2
+          05:45: 1
+          08:00: 2
+          '12:00': 1
+          '14:00': 2
+          '18:00': 1
+          '20:30': 2
+          '23:00': 1
+        Médio:
+          05:00: 3
+          05:45: 1
+          08:00: 2
+          '10:00': 1
+          '12:00': 2
+          '14:00': 1
+          '16:00': 2
+          '18:00': 1
+          '20:30': 2
+          '23:00': 1
+        Grande:
+          05:00: 3
+          05:45: 2
+          08:00: 1
+          '10:00': 2
+          '12:00': 3
+          '14:00': 1
+          '16:00': 2
+          '18:00': 3
+          '20:30': 2
+          '23:00': 1
+      porcoes: '{{ grade.get(grao, grade[''Médio'']).get(hora, 0) | int }}'
+      estado_atual: '{{ states(''number.comedouro_manual_feed'') }}'
+  - if:
+    - condition: template
+      value_template: '{{ porcoes == 0 }}'
+    then:
+    - stop: Horário sem refeição para o tamanho de grão atual
+  - if:
+    - condition: state
+      entity_id: input_boolean.pular_alimentacao_dos_gatos
+      state: 'on'
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.pular_alimentacao_dos_gatos
+    - action: notify.send_message
+      target:
+        entity_id: notify.doug
+      data:
+        title: 'Comedouro: Refeição Pulada'
+        message: Refeição das {{ hora }} ({{ porcoes }} porções) pulada conforme solicitado.
+      continue_on_error: true
+    - stop: Refeição pulada pelo usuário
+  - if:
+    - condition: template
+      value_template: '{{ estado_atual in [''unavailable'', ''unknown''] }}'
+    then:
+    - action: notify.send_message
+      target:
+        entity_id: notify.doug
+      data:
+        title: Comedouro Offline!
+        message: Refeição das {{ hora }} ({{ porcoes }} porções) não caiu porque o
+          comedouro está indisponível.
+      continue_on_error: true
+    - stop: Comedouro indisponível
+  - action: number.set_value
+    target:
+      entity_id: number.comedouro_manual_feed
+    data:
+      value: '{{ porcoes }}'
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    data:
+      title: Comedouro
+      message: Liberando {{ porcoes }} {{ 'porção' if porcoes == 1 else 'porções'
+        }} às {{ hora }} (Grão {{ grao }}).
+    continue_on_error: true
+    enabled: false
+  mode: single
+- id: '1796304716111'
+  alias: 'Automação: Alimentar Gatos Manual'
+  description: Libera ração manualmente via input_button.alimentar_gatos no Tuya Local
+  triggers:
+  - trigger: state
+    entity_id: input_button.alimentar_gatos
+  conditions: []
+  actions:
+  - variables:
+      porcoes: '{{ states(''input_number.porcoes'') | int(1) }}'
+      estado_atual: '{{ states(''number.comedouro_manual_feed'') }}'
+  - if:
+    - condition: template
+      value_template: '{{ estado_atual in [''unavailable'', ''unknown''] }}'
+    then:
+    - action: notify.send_message
+      target:
+        entity_id: notify.doug
+      data:
+        title: Comedouro Offline!
+        message: 'Não foi possível alimentar manualmente: comedouro indisponível.'
+      continue_on_error: true
+    - stop: Comedouro offline
+  - action: number.set_value
+    target:
+      entity_id: number.comedouro_manual_feed
+    data:
+      value: '{{ porcoes }}'
+  - action: notify.send_message
+    target:
+      entity_id: notify.doug
+    data:
+      title: Comedouro (Manual)
+      message: Liberando {{ porcoes }} {{ 'porção' if porcoes == 1 else 'porções'
+        }} manualmente às {{ now().strftime('%H:%M') }}.
+    continue_on_error: true
+  mode: single
+- id: '1796304778639'
+  alias: Comedouro - Alertas Críticos
+  description: Monitora entupimento, falta de ração, tomada desconectada e offline
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.comedouro_food_blockage
+    to: 'on'
+    id: entupido
+  - trigger: state
+    entity_id: binary_sensor.comedouro_food_shortage
+    to: 'on'
+    for:
+      minutes: 5
+    id: sem_racao
+  - trigger: state
+    entity_id: binary_sensor.comedouro_plugue
+    to: 'off'
+    for:
+      minutes: 2
+    id: sem_energia
+  - trigger: state
+    entity_id: number.comedouro_manual_feed
+    to: unavailable
+    for:
+      minutes: 15
+    id: offline
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: entupido
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: 'Comedouro: Ração Entupida!'
+          message: Obstrução detectada na saída do comedouro dos gatos.
+    - conditions:
+      - condition: trigger
+        id: sem_racao
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: 'Comedouro: Ração Acabando'
+          message: O reservatório dos gatos está baixo. Hora de reabastecer.
+    - conditions:
+      - condition: trigger
+        id: sem_energia
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: Comedouro Sem Energia
+          message: O comedouro perdeu a alimentação da tomada (operando na pilha).
+    - conditions:
+      - condition: trigger
+        id: offline
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: Comedouro Offline!
+          message: O comedouro está indisponível no Home Assistant há 15 minutos.
+  mode: parallel
+- id: '1796944605843'
+  alias: Solar - Alertas de Saúde do Inversor Huawei
+  description: Avisa sobre temperatura alta no ático, queda de resistência de isolamento
+    ou falha em uma das strings (PV1/PV2)
+  triggers:
+  - trigger: numeric_state
+    entity_id:
+    - sensor.fsp_ne_52621816_temperature
+    above: 65
+    for:
+      minutes: 10
+    id: temperatura_alta
+  - trigger: numeric_state
+    entity_id:
+    - sensor.fsp_ne_52621816_insulation_resistance
+    below: 1
+    for:
+      minutes: 5
+    id: isolamento_baixo
+  - trigger: numeric_state
+    entity_id:
+    - sensor.fsp_ne_52621816_pv_1_input_power
+    below: 50
+    for:
+      minutes: 15
+    id: falha_pv1
+  - trigger: numeric_state
+    entity_id:
+    - sensor.fsp_ne_52621816_pv_2_input_power
+    below: 50
+    for:
+      minutes: 15
+    id: falha_pv2
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: temperatura_alta
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: 'Solar: Inversor Quente no Ático'
+          message: Temperatura do inversor Huawei atingiu {{ states('sensor.fsp_ne_temperature')
+            }} °C há mais de 10 min. Verifique a ventilação do ático.
+          data:
+            tag: solar_temperatura
+    - conditions:
+      - condition: trigger
+        id: isolamento_baixo
+      - condition: numeric_state
+        entity_id: sensor.fsp_ne_current_active_power
+        above: 100
+      - condition: numeric_state
+        entity_id: sensor.fsp_ne_insulation_resistance
+        above: 0
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: 'Solar: Resistência de Isolamento Baixa'
+          message: Isolamento caiu para {{ states('sensor.fsp_ne_insulation_resistance')
+            }} MΩ (normal >= 1,0 MΩ). Possível umidade em cabo ou conector no telhado.
+          data:
+            tag: solar_isolamento
+            priority: high
+            ttl: 0
+    - conditions:
+      - condition: trigger
+        id: falha_pv1
+      - condition: numeric_state
+        entity_id: sensor.fsp_ne_current_active_power
+        above: 1000
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: 'Solar: Possível Falha na String PV1'
+          message: 'PV1 está em {{ states(''sensor.fsp_ne_pv_1_input_power'') }} W
+            há 15 min enquanto o inversor gera {{ states(''sensor.fsp_ne_current_active_power'')
+            }} W (PV2: {{ states(''sensor.fsp_ne_pv_2_input_power'') }} W).'
+          data:
+            tag: solar_string_pv1
+    - conditions:
+      - condition: trigger
+        id: falha_pv2
+      - condition: numeric_state
+        entity_id: sensor.fsp_ne_current_active_power
+        above: 1000
+      sequence:
+      - action: notify.all_devices
+        data:
+          title: 'Solar: Possível Falha na String PV2'
+          message: 'PV2 está em {{ states(''sensor.fsp_ne_pv_2_input_power'') }} W
+            há 15 min enquanto o inversor gera {{ states(''sensor.fsp_ne_current_active_power'')
+            }} W (PV1: {{ states(''sensor.fsp_ne_pv_1_input_power'') }} W).'
+          data:
+            tag: solar_string_pv2
+  mode: parallel
+- id: '1796944989330'
+  alias: 'Automação: lava roupas terminou'
+  description: Notifica celulares 1x com horário de término e anuncia no Nest a cada
+    1h até desligar a tomada
+  triggers:
+  - trigger: numeric_state
+    entity_id:
+    - sensor.lava_roupas_energia
+    above: 30
+    for:
+      minutes: 2
+  conditions:
+  - condition: state
+    entity_id: switch.lava_roupas
+    state: 'on'
+  actions:
+  - wait_for_trigger:
+    - trigger: numeric_state
+      entity_id: sensor.lava_roupas_energia
+      below: 5
+      for:
+        minutes: 10
+    - trigger: state
+      entity_id: switch.lava_roupas
+      to: 'off'
+  - if:
+    - condition: state
+      entity_id: switch.lava_roupas
+      state: 'off'
+    then:
+    - stop: Tomada desligada antes ou ao fim do ciclo
+  - action: notify.all_devices
+    data:
+      title: Lava-roupas terminou
+      message: Ciclo concluído às {{ now().strftime('%H:%M') }}. Hora de pendurar
+        as roupas.
+      data:
+        tag: lava_roupas_fim
+        actions:
+        - action: TURN_OFF_LAVA_ROUPAS
+          title: Desligar Lava Roupas
+  - repeat:
+      while:
+      - condition: state
+        entity_id: switch.lava_roupas
+        state: 'on'
+      sequence:
+      - if:
+        - condition: time
+          after: 08:00:00
+          before: '22:30:00'
+        - condition: not
+          conditions:
+          - condition: state
+            entity_id: media_player.nestcasa
+            state: playing
+            for:
+              minutes: 1
+        then:
+        - action: tts.speak
+          target:
+            entity_id: tts.google_pt_com_br
+          data:
+            cache: true
+            media_player_entity_id: media_player.nestcasa
+            message: A máquina de lavar roupas terminou. Hora de estender as roupas.
+          continue_on_error: true
+      - wait_for_trigger:
+        - trigger: state
+          entity_id: switch.lava_roupas
+          to: 'off'
+          id: tomada_desligada
+        - trigger: event
+          event_type: mobile_app_notification_action
+          event_data:
+            action: TURN_OFF_LAVA_ROUPAS
+          id: botao_desligar
+        timeout:
+          hours: 1
+        continue_on_timeout: true
+      - if:
+        - condition: template
+          value_template: '{{ wait.trigger is not none and wait.trigger.id == ''botao_desligar''
+            }}'
+        then:
+        - action: switch.turn_off
+          target:
+            entity_id: switch.lava_roupas
+        - if:
+          - condition: time
+            after: 08:00:00
+            before: '22:30:00'
+          then:
+          - action: tts.speak
+            target:
+              entity_id: tts.google_pt_com_br
+            data:
+              cache: true
+              media_player_entity_id: media_player.nestcasa
+              message: Lava roupas desligada.
+            continue_on_error: true
+        - stop: Lava-roupas desligada pelo botão da notificação
   mode: single

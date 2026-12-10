@@ -3,47 +3,48 @@
       - 'time'
       - 'date'
       - 'date_time'
-      - 'date_time_iso'      
+      - 'date_time_iso'     
+      
 
-  - platform: template
-    sensors:
-      moon_phases:
-        #entity_id: sensor.moon_fase
-        icon_template: >-
-          {{state_attr("sensor.moon", "icon")}}
-        friendly_name: 'Fase da Lua'
-        value_template: >-
-          {% set phases = {'first_quarter': 'Crescente 🌓', 
-                           'full_moon': 'Lua Cheia 🌕',
-                           'last_quarter': 'Minguante 🌗', 
-                           'new_moon': 'Lua Nova 🌑',
-                           'waning_crescent': 'Minguante 🌘', 
-                           'waning_gibbous': 'Minguante 🌖',
-                           'waxing_crescent': 'Crescente 🌒', 
-                           'waxing_gibbous': 'Crescente 🌔'} %}
-          {% set phase = states('sensor.moon_fase') %}
-          {{ phases[phase] if phase in phases.keys() else 'Error' }}   
+ # - platform: template
+ #   sensors:
+ #     moon_phases:
+ #       #entity_id: sensor.moon_fase
+ #       icon_template: >-
+ #         {{state_attr("sensor.moon", "icon")}}
+ #       friendly_name: 'Fase da Lua'
+ #       value_template: >-
+ #         {% set phases = {'first_quarter': 'Crescente 🌓', 
+ #                          'full_moon': 'Lua Cheia 🌕',
+ #                          'last_quarter': 'Minguante 🌗', 
+ #                          'new_moon': 'Lua Nova 🌑',
+ #                          'waning_crescent': 'Minguante 🌘', 
+ #                          'waning_gibbous': 'Minguante 🌖',
+ #                          'waxing_crescent': 'Crescente 🌒', 
+ #                          'waxing_gibbous': 'Crescente 🌔'} %}
+ #         {% set phase = states('sensor.moon_fase') %}
+ #         {{ phases[phase] if phase in phases.keys() else 'Error' }}   
 
-  - platform: history_stats
-    name: LGTV Hoje
-    entity_id: media_player.lg_webos_smart_tv
-    state: 'on'
-    type: time
-    start: '{{ now().replace(hour=0, minute=0, second=0) }}'
-    end: '{{ now() }}'
-  - platform: history_stats
-    name: LGTV Ontem
-    entity_id: media_player.lg_webos_smart_tv
-    state: 'on'
-    type: time
-    end: '{{ now().replace(hour=0, minute=0, second=0) }}'
-    duration:
-      hours: 24
-# Históricos e estatísticas do Portão
-  - platform: history_stats
-    name: Portao Hoje
-    entity_id: binary_sensor.portao
-    state: 'on'
-    type: count
-    start: '{{ now().replace(hour=0, minute=0, second=0) }}'
-    end: '{{ now() }}'
+
+  # ----------------------------------------------------
+  # Sensor para o número TOTAL de atualizações
+  # ----------------------------------------------------
+#  - platform: command_line
+#   name: "Ubuntu Updates System"
+#   # O unique_id é opcional mas ajuda na administração via UI
+#   unique_id: "ubuntu_updates_system"
+#   # comando testado com sucesso, usando doug@localhost e a chave no /config
+#   # As aspas simples externas englobam tudo. Aspas simples duplicadas ('') garantem que
+#   # o shell remoto veja as aspas simples corretamente.
+#   command: 'ssh -i /config/.ssh/id_rsa -o "StrictHostKeyChecking=no" doug@localhost ''/usr/lib/update-notifier/apt-check 2>&1 | cut -d ";" -f 1'''
+#   scan_interval: 86400  # 24 horas (86400 segundos)
+
+  # ----------------------------------------------------
+  # Sensor para o número de atualizações de SEGURANÇA
+  # ----------------------------------------------------
+#- platform: command_line
+#  name: "Ubuntu Updates Security"
+#  unique_id: "ubuntu_updates_security"
+#  # O -f 2 pega o segundo campo do output (que é o das atualizações de segurança)
+#  command: 'ssh -i /config/.ssh/id_rsa -o "StrictHostKeyChecking=no" doug@localhost ''/usr/lib/update-notifier/apt-check 2>&1 | cut -d ";" -f 2'''
+#  scan_interval: 86400

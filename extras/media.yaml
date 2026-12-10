@@ -1,4 +1,4 @@
-  - platform: ytube_music_player
-    name: Youtube Music
-    speakers:
-      - nestcasa
+#  - platform: ytube_music_player
+#    name: Youtube Music
+#    speakers:
+#      - nestcasa

@@ -1,0 +1,48 @@
+  auto_purge: false
+  #db_url: !secret dburl 
+  #db_url: postgresql://ha:homeassistant@192.168.1.15/home_assistant
+  include:
+    domains:
+      - light
+      #- sensor
+      #- media_player
+      #- automation
+      #- updater
+    entities:
+      #- camera.local_file
+      #- sensor.time
+      #- sensor.date_time
+      #- sensor.date_time_iso
+      #- binary_sensor.workday_sensor
+      #- switch.tv_*
+      #- switch.sb_*
+      #- sensor.date*
+      #- switch.led_*
+      #- script.foto*
+      #- sensor.big_bear_tailscale_expira
+      #- sensor.*_visto_pela_ultima_vez
+      #- sensor.weather_*
+      #- weather.*
+      #- sensor.*miwifi*
+      #- device_tracker.miwifi*
+      #- binary_sensor.rn*
+      #- input_select.*
+      #- binary_sensor.*motion* # Remove motion alarms
+    event_types:
+      #- call_service # Don't record service calls
+      #- service_removed
+      #- service_executed
+      #- service_registered
+      #- platform_discovered
+      - homeassistant_start
+      #- feedreader
+      #- component_loaded
+  exclude:
+    entity_globs:
+      - light.luzes*
+      - light.todas*
+      #- sensor.date_time*
+      #- sensor.rn*
+      #- sensor.redmi*
+      #- sensor.*days_consumption
+      #- sensor.*_uptime
